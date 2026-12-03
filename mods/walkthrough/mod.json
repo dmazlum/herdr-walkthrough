@@ -1,6 +1,6 @@
 {
   "place": "none",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "title": "Walkthrough",
   "focusable": true,
   "overlay": { "kind": "dialog", "modal": true, "width": 0.74, "height": 0.8 },
