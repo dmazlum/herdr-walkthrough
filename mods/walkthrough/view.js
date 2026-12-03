@@ -12,7 +12,7 @@ import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, VirtualList
 import { spaces, panes, focused, agents, theme, props, closeOverlay, hc, exec, nextCommand, settings, shared, setShared, watchFolder, notify } from "herdr";
 import * as herdr from "herdr";
 import { updater, VERSION, PROMPT, RELEASES } from "./lib/update.js";
-import { SCOPES, repoAt, currentHead, defaultBase, baseChoices, recentCommits, pullRequests, sourceKey, commitMessage, taskSince } from "./lib/sources.js";
+import { SCOPES, repoAt, currentHead, repositoryStamp, defaultBase, baseChoices, recentCommits, pullRequests, sourceKey, commitMessage, taskSince } from "./lib/sources.js";
 import { overlay, fileTotals, overlayAsks, asksOf } from "./lib/walkthrough.js";
 import { TASK_MODES, taskChoice, resolveTask, taskKey, taskCacheKey, clip, MAX_TASK_CHARS } from "./lib/task.js";
 import { numberLines, hunkLabel, numberDigits } from "./lib/hunks.js";
@@ -165,6 +165,9 @@ export class Walkthrough {
     this.sent = null;
     this.seq = 0;
     this.dirty = false;
+    this.watchFallback = false;
+    this.watchPollAt = 0;
+    this.watchStamp = null;
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.input = InputState.new({ placeholder: "Comment on this line, then Enter" });
@@ -178,6 +181,11 @@ export class Walkthrough {
     this.taskText.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
     this.taskText.on("change", (_e, cx) => cx.notify());
     this.taskText.on("submit", (_e, cx) => this.saveTaskText(cx));
+
+    this.update = updater({ shared, setShared, fetch: (url, options) => fetch(url, options), wait: (ms) => new Promise((done) => cx.timer.after(ms, () => done())) });
+    // check runs init with real process and file access. Draw the empty view without
+    // starting commands, watches, recording, model jobs or the release check.
+    if (checking()) { this.repo = null; this.language ??= "en"; return; }
 
     cx.spawn(async (cx) => {
       if (!this.folder || this.remote) { this.repo = null; cx.notify(); return; }
@@ -204,13 +212,13 @@ export class Walkthrough {
     });
     cx.timer.every(1000, (cx) => this.tick(cx));
     // A newer release, at most once a day (lib/update.js); not under `herdr-app check`, which runs nothing.
-    this.update = updater({ shared, setShared, fetch: (url, options) => fetch(url, options), wait: (ms) => new Promise((done) => cx.timer.after(ms, () => done())) });
-    if (!checking()) cx.spawn(async (cx) => { await this.update.check(); cx.notify(); });
+    cx.spawn(async (cx) => { await this.update.check(); cx.notify(); });
     // Commands for keys.json: walkthrough.generate, .cancel, .next, .prev, .copy, .unread, .task, .recap (write your own).
     cx.spawn(async (cx) => {
       for (;;) {
         const name = String(await nextCommand()).replace(/^walkthrough\./, "").split(":")[0];
-        if (name === "generate") await this.generate(cx);
+        if (name === "focus") this.handle.focus();
+        else if (name === "generate") await this.generate(cx);
         else if (name === "cancel") await this.cancel(cx);
         else if (name === "next") this.move(1);
         else if (name === "prev") this.move(-1);
@@ -371,25 +379,53 @@ export class Walkthrough {
     if (!this.base || !bases.includes(this.base)) this.base = remembered && bases.includes(remembered) ? remembered : base;
   }
 
-  /** Edits in the repository mark the diff dirty; the next tick re-reads it. */
+  /** Only sources that include the live working tree need to follow its edits. */
+  followsTree() {
+    return this.scope !== "commit" && this.scope !== "pr" && !(this.scope === "turn" && !(this.turn && isOpen(this.turn)));
+  }
+
   watch(cx) {
     const { top, gitDir } = this.repo ?? {};
     if (!top) return;
     const loop = (folder) => cx.spawn(async (cx) => {
-      for (;;) {
-        const changed = await watchFolder(folder);
-        // A commit, a pull request or a finished turn doesn't change with the working tree.
-        const wanted = this.scope !== "commit" && this.scope !== "pr" && !(this.scope === "turn" && !(this.turn && isOpen(this.turn))) && !this.dirty;
-        // The recorder ends a turn once the working tree has been still a while, whatever is shown.
-        if ((wanted || this.record) && await matters(top, changed, gitDir)) {
-          this.treeChangedAt = Date.now();
-          if (wanted) this.dirty = true;
+      try {
+        for (;;) {
+          const changed = await watchFolder(folder);
+          const wanted = this.followsTree() && !this.dirty;
+          // The recorder tracks activity whatever source is shown.
+          if ((wanted || this.record) && await matters(top, changed, gitDir)) {
+            this.treeChangedAt = Date.now();
+            if (wanted) this.dirty = true;
+          }
         }
+      } catch {
+        // Linux's directory limit and exhausted host watches must not leave a
+        // live report silently frozen. One failed folder enables a whole-repo poll.
+        this.watchFallback = true;
       }
     });
     loop(top);
     // A linked worktree's index and HEAD live outside it.
     if (gitDir && !gitDir.startsWith(`${top}/`)) loop(gitDir);
+  }
+
+  /** Compare content, not just git status: repeated edits can have the same status. */
+  async pollWatch(now = Date.now()) {
+    if (!this.watchFallback || !this.repo || now < this.watchPollAt || (!this.followsTree() && !this.record)) return;
+    const started = Date.now();
+    try {
+      const stamp = await repositoryStamp(exec, this.repo.top);
+      if (stamp !== this.watchStamp) {
+        this.watchStamp = stamp;
+        this.treeChangedAt = Date.now();
+        if (this.followsTree()) this.dirty = true;
+      }
+    } catch {
+      // A transient git failure is retried on the next poll; keep the last stamp.
+    } finally {
+      // Slow repositories get breathing room between scans.
+      this.watchPollAt = Date.now() + Math.max(10_000, (Date.now() - started) * 3);
+    }
   }
 
   async tick(cx) {
@@ -398,6 +434,7 @@ export class Walkthrough {
     if (this.ticking || !this.repo) return;
     this.ticking = true;
     try {
+      await this.pollWatch();
       // Marks are written at most once a second, together.
       await this.flushRead();
       // Every second only the answer is looked for; whether the run is alive, every fifth.

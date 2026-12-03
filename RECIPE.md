@@ -259,6 +259,15 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   every changed path is in `node_modules`, in `.git` other than its index, HEAD and refs,
   or ignored by `git check-ignore`; a 1s tick re-reads) and when the scope, base, commit, model or language changes. A newer read
   wins over an older one still running.
+- If either the repository watch or a linked worktree's external git-directory watch
+  fails, compare working-tree patches, unread-file listings, HEAD and branch on a timer.
+  The scan runs no more than once every 10 s, or three times the last scan's duration
+  when that is longer. Changed content marks live reports dirty and updates recorder
+  activity; unchanged scans don't extend a recorded turn. Immutable reports are not
+  scanned unless recording is on. Failed scans keep their last stamp and retry.
+- Under `herdr-app check`, when `checking()` is available (0.1.16+), initialize and
+  draw the empty view without spawning tasks or timers: no processes, file writes,
+  folder watches, recorder, model generation or update request.
 - The walkthrough shown is the one cached for exactly this diff, model and language; else
   the one shown last for this repository and scope, with the banners above. Steps whose
   hunk ids are gone are **Outdated**; current hunks no step names go to Not covered.
@@ -326,7 +335,12 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   terminal recorded, the mod freezes it: a snapshot now, `end.meta` with `interrupted=1`,
   listed as "no Stop recorded, ended when seen idle". Turns with no session recorded are
   not one session: such a turn ends only at its terminal's next prompt. Open turns are listed again
-  every 15 s. New files over 1 MB in the end snapshot (`end.big`) and not in the start's
+  every 15 s. If the turns-folder watch fails, poll the listing every 15 s even when
+  no turn is open, so newly recorded turns are still discovered. For a live idle or
+  done agent, prefer its valid `since` timestamp (0.1.19); viewing a done agent must
+  not reset that time. Null, missing or invalid timestamps and departed agents retain
+  the first-observed idle time; working and blocked clear that fallback.
+  New files over 1 MB in the end snapshot (`end.big`) and not in the start's
   (`start.big`) are left out of the diff and listed "Not read: larger than 1 MB." A diff
   that finds an object missing says which is gone: the turn's folder (only the newest 20
   are kept), or, with the folder there, content the snapshot left to the repository's
@@ -394,6 +408,9 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
 - Keys from `keys.json`: `cmd-shift-k` → `mod.open:walkthrough`. Mod commands:
   `walkthrough.generate`, `.cancel`, `.next`, `.prev`, `.copy`, `.unread`, `.task` (opens the task editor), `.recap`. In the view, `x`
   marks the step read or unread, `u` toggles Unread only, `t` opens the task page and `r` Recap.
+- `mod.json` declares `focusable: true`; a `focus` command focuses the copy's handle.
+  The command palette (0.1.18+) opens the dialog or a walkthrough tab, and exposes
+  the commands above for a shown copy. Older hosts keep the shortcut and click workflow.
 
 ## Update check
 

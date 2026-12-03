@@ -24,6 +24,9 @@ or **pi** (`pi`, set up with a model).
 3. **Pick what to read** (Uncommitted, Branch, a Pull request, the agent's Last turn…)
    and press **Generate**. A small change costs about $0.002 with Haiku.
 
+On Herdr 0.1.18+, the command palette also offers **Open Walkthrough** and
+**Open Walkthrough in a tab**, plus actions for an already open walkthrough.
+
 Then read with **←** and **→**. Want the agent's last turn written up for you, without a
 click? Add the two [Last turn hooks](#last-turn), or, for pi, codex or opencode, turn on
 [recording](#agents-without-hooks).
@@ -99,6 +102,8 @@ says *where* a request shows up, never whether it's done well.
 - **Outdated, live.** Each step is tied to the exact code it explains. Edit that code and
   the step is marked **Outdated** right away; new edits show under Not covered.
   **Regenerate** keeps what's still true.
+  If Herdr cannot watch the repository, a content scan checks about every 10 seconds
+  instead (less often when scans are slow).
 - **What you've read, remembered.** Moving past a step marks it read (`x` toggles it).
   Ticks survive closing, staging and regenerating; only a real edit makes code unread
   again. `u` shows only what's left, and on reopening you're told which steps changed
@@ -160,6 +165,9 @@ To keep it beside an agent instead of over it, open it as a pane:
 herdr-app do pane.split --direction right --mod walkthrough --props '{"scope":"branch"}'
 ```
 
+On Herdr versions that support focusable mods, your `pane.go` shortcuts can move
+the keyboard into and out of the walkthrough pane; its reading keys then work there.
+
 ## Last turn
 
 The Last turn tab shows exactly what an agent changed while answering one prompt. It
@@ -186,8 +194,10 @@ prompt goes to the model too, so the steps are explained against what was asked.
 **When a turn has no clean end.** Stop a turn with Esc, or quit the agent mid-turn, and
 Claude Code sends no Stop. Such a turn ends at your next prompt in that session or
 terminal. If there's no next prompt, the walkthrough freezes the turn once the agent has
-been quiet for 45 seconds (12 hours if it can't tell). It can only see that moment, not the
-one the agent stopped at, so edits you made in between count as the turn's. These turns
+been quiet for 45 seconds (12 hours if it can't tell). Herdr 0.1.19 supplies the agent's
+state-change time; with older cores, or an agent that has quit, the timer starts when
+the walkthrough first sees it idle or gone. The end snapshot is still taken when the
+walkthrough notices, so edits you made in between count as the turn's. These turns
 are labelled *"no Stop recorded, ended when seen idle"*, and Auto leaves them for you to
 Generate.
 
@@ -357,6 +367,8 @@ cp -R mods/walkthrough ~/.config/herdr-app/mods/
 ```
 
 The UI is checked in Herdr: `herdr-app check`, then `herdr-app shot` while it's open.
+On Herdr 0.1.16+, check mode draws the view without starting processes, watching
+folders, writing files, recording turns, generating reports or checking for updates.
 The README's image is [`docs/preview/index.html`](docs/preview/index.html), rendered with
 `sh docs/preview/render.sh` (a headless Chromium).
 [`RECIPE.md`](RECIPE.md) describes every screen and behaviour in full.

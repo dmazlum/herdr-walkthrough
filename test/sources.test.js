@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { repoAt, currentHead, loadSections, defaultBase, baseChoices, recentCommits, sourceKey, describe, MAX_UNTRACKED_BYTES, pullRequests, ghError, turnsKey } from "../mods/walkthrough/lib/sources.js";
+import { repoAt, currentHead, repositoryStamp, loadSections, defaultBase, baseChoices, recentCommits, sourceKey, describe, MAX_UNTRACKED_BYTES, pullRequests, ghError, turnsKey } from "../mods/walkthrough/lib/sources.js";
 import { buildDigest } from "../mods/walkthrough/lib/digest.js";
 import { jobScript, readOutcome } from "../mods/walkthrough/lib/job.js";
 import { chmodSync, readFileSync, existsSync, utimesSync } from "node:fs";
@@ -49,6 +49,28 @@ test("repoAt and recent commits", async () => {
   const commits = await recentCommits(exec, dir);
   assert.equal(commits[0].subject, "first");
   assert.equal(commits[0].hash.length, 40);
+});
+
+test("fallback stamps detect successive edits, new files, staging, commits and branch switches", async (t) => {
+  const top=realpathSync(mkdtempSync(join(tmpdir(),"walkthrough-poll-")));
+  t.after(()=>rmSync(top,{recursive:true,force:true}));
+  await sh(top,"init","-q","-b","main");
+  await sh(top,"config","user.email","t@t");await sh(top,"config","user.name","t");
+  const stamp=()=>repositoryStamp(exec,top);
+  const unborn=await stamp();assert.equal(await stamp(),unborn);
+  writeFileSync(join(top,"a.txt"),"one\n");
+  const added=await stamp();assert.notEqual(added,unborn);
+  writeFileSync(join(top,"a.txt"),"two\n");
+  const editedNew=await stamp();assert.notEqual(editedNew,added);
+  await sh(top,"add","a.txt");assert.notEqual(await stamp(),editedNew);
+  await sh(top,"commit","-qm","first");
+  const clean=await stamp();
+  writeFileSync(join(top,"a.txt"),"three\n");const first=await stamp();
+  writeFileSync(join(top,"a.txt"),"four\n");assert.notEqual(await stamp(),first);
+  await sh(top,"add","a.txt");await sh(top,"commit","-qm","second");
+  const committed=await stamp();assert.notEqual(committed,clean);
+  await sh(top,"checkout","-qb","other");assert.notEqual(await stamp(),committed);
+  await sh(top,"checkout","-q","main");assert.equal(await stamp(),committed);
 });
 
 test("working tree scopes: staged, unstaged and new files apart", async () => {
