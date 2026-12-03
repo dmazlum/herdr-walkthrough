@@ -73,6 +73,32 @@ test("fallback stamps detect successive edits, new files, staging, commits and b
   await sh(top,"checkout","-q","main");assert.equal(await stamp(),committed);
 });
 
+test("fallback stamps include metadata for unread files beyond the 300-file limit", async (t) => {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), "walkthrough-unread-poll-")));
+  t.after(() => rmSync(top, { recursive: true, force: true }));
+  await sh(top, "init", "-q", "-b", "main");
+  for (let i = 0; i <= 300; i++) writeFileSync(join(top, `f${String(i).padStart(3, "0")}.txt`), "before\n");
+  const path = "f300.txt", file = join(top, path);
+  const at = Math.floor(Date.now() / 1000) - 10;
+  utimesSync(file, at, at);
+  const noContentReads = (command, args, options) => {
+    assert.ok(!(args.includes("--no-index") && args.includes(path)), "excluded files must not be diffed");
+    assert.notEqual(command, "cat", "only metadata is needed for excluded files");
+    return exec(command, args, options);
+  };
+  const changes = await loadSections(noContentReads, top, { kind: "uncommitted" });
+  assert.deepEqual(changes.unread, [{ path, why: "Not read: more than 300 new files." }]);
+  const stamp = () => repositoryStamp(noContentReads, top);
+  const before = await stamp();
+  assert.equal(await stamp(), before, "unchanged excluded files keep the stamp stable");
+  // Same size and exclusion reason: the modification time must still invalidate the report.
+  writeFileSync(file, "after!\n");utimesSync(file, at + 1, at + 1);
+  const edited = await stamp();assert.notEqual(edited, before);
+  assert.equal(await stamp(), edited);
+  writeFileSync(file, "a longer edit\n");utimesSync(file, at + 1, at + 1);
+  assert.notEqual(await stamp(), edited, "size changes are detected even with the same mtime");
+});
+
 test("working tree scopes: staged, unstaged and new files apart", async () => {
   writeFileSync(join(dir, "a.txt"), "one\nTWO\n");
   await sh(dir, "add", "a.txt");

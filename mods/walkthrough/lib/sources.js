@@ -66,7 +66,15 @@ export async function repositoryStamp(exec, top) {
     git(exec, top, ["rev-parse", "--verify", "-q", "HEAD"]),
     currentHead(exec, top),
   ]);
-  return longHash(JSON.stringify([branch, head.ok ? head.out.trim() : null, changes]));
+  // Turn snapshots include small new files beyond the diff's 300-file limit.
+  // Stat excluded paths without reading their contents; bound each argument list.
+  const unreadStamps = [];
+  const paths = changes.unread.map((file) => file.path);
+  for (let i = 0; i < paths.length; i += 200) {
+    const batch = await stamps(exec, top, paths.slice(i, i + 200));
+    unreadStamps.push(...batch.map((file) => [file.path, file.stamp]));
+  }
+  return longHash(JSON.stringify([branch, head.ok ? head.out.trim() : null, changes, unreadStamps]));
 }
 
 /** A source's stable name: part of its cache key and the name of its pointer. */

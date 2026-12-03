@@ -260,7 +260,10 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   or ignored by `git check-ignore`; a 1s tick re-reads) and when the scope, base, commit, model or language changes. A newer read
   wins over an older one still running.
 - If either the repository watch or a linked worktree's external git-directory watch
-  fails, compare working-tree patches, unread-file listings, HEAD and branch on a timer.
+  fails, compare working-tree patches, unread-file listings with size and modification
+  time, HEAD and branch on a timer. Stat unread paths in bounded batches without reading
+  their contents, including new files beyond the diff's 300-file limit: running turn
+  snapshots can include those files.
   The scan runs no more than once every 10 s, or three times the last scan's duration
   when that is longer. Changed content marks live reports dirty and updates recorder
   activity; unchanged scans don't extend a recorded turn. Immutable reports are not
