@@ -19,15 +19,18 @@ export class Element {
 }
 export const div=()=>new Element(), h_flex=div, v_flex=div, v_virtual_list=div;
 export const Scrollbar={vertical:div}, Input={new:div}, Textarea={new:div};
-export const InputState={new:()=>({on(){},value(){return '';},set_value(){},focus(){}})}, TextareaState=InputState;
+export const InputState={new:()=>({on(){},value(){return '';},set_value(){},focus(){},set_auto_grow(){}})}, TextareaState=InputState;
 export const VirtualListScrollHandle={new:()=>({})}, TextView={markdown:(id,text)=>div().id(id).child(text)};
 const path=()=>new Proxy({},{get:()=>()=>path()});export const PathBuilder={stroke:path,fill:path};
 export const Background={solid:(c)=>c,stop:(c)=>c,linear_gradient:(a,b)=>b,pattern_slash:(c)=>c,checkerboard:(c)=>c};
-export const spaces=()=>[],panes=()=>[],agents=()=>[],focused=()=>null,props=()=>({}),settings=()=>({});
+export const host={checking:false,agents:[],props:{},spaces:[],focused:null,calls:[],exec:null,commands:[]};
+export const checking=()=>host.checking;
+export const spaces=()=>host.spaces,panes=()=>[],agents=()=>host.agents,focused=()=>host.focused,props=()=>host.props,settings=()=>({});
 export const shared=()=>null,setShared=()=>{},theme=()=>({}),closeOverlay=()=>{},notify=()=>{};
 export const home=()=>'/synthetic',appHome=()=>'/synthetic';
-export const exec=async()=>{throw new Error('Native execution is forbidden in this test');};
-export const hc=exec,nextCommand=exec,watchFolder=exec,readTextFile=exec,writeTextFile=exec;
+export const exec=async(...args)=>{host.calls.push(args);if(host.exec)return host.exec(...args);throw new Error('Native execution is forbidden in this test');};
+export const nextCommand=async()=>{if(host.commands.length)return host.commands.shift();throw new Error('Command queue drained');};
+export const hc=exec,watchFolder=exec,readTextFile=exec,writeTextFile=exec;
 `);
 const root = new URL('../mods/walkthrough/', import.meta.url), modules = new Map();
 const native = new Set(['view.js','engine.js','turnview.js','ui.js','blueprint-view.js','diagram-view.js','contracts-view.js']);
@@ -48,7 +51,8 @@ async function load(name) {
 }
 const { Walkthrough } = await import(await load('view.js'));
 const { preparePrompt } = await import(await load('engine.js'));
-const { Element } = await import(bindings);
+const { idleSince, startTurns, turnTick } = await import(await load('turnview.js'));
+const { Element, host } = await import(bindings);
 globalThis.window = { paint_path: () => new Element() };
 const colors = Object.fromEntries(['foreground','surface','background','popover','raised','ansi1','ansi2','ansi3','ansi4','ansi5','ansi6','muted','dim','accent','border','selected','selection','hover','blocked'].map((k) => [k,'#808080']));
 const cx = { notify() {}, stop_propagation() {} };
@@ -223,4 +227,112 @@ test('a newer release shows the update strip; Later and Stop checking go to the 
   assert.ok(find(strip,'update-copy'));assert.ok(find(strip,'update-notes'));
   click(strip,'update-later');click(strip,'update-stop');
   assert.deepEqual(calls,[['later','v9.9.9'],['stop']]);
+});
+
+test('check draws the mod with a real repository context without starting any process, timer or task', () => {
+  Object.assign(host,{checking:true,spaces:[{active:true,folder:'/synthetic',machine:null}],focused:{tab:'tab',terminal:'t1'},calls:[]});
+  const tasks=[],timers=[];
+  const cx={notify(){},focus_handle:()=>({focus(){}}),spawn:fn=>tasks.push(fn),timer:{every:(...args)=>timers.push(args),after:(...args)=>timers.push(args)}};
+  try {
+    const p=new Walkthrough();p.init(cx);
+    assert.ok(p.render());
+    assert.equal(p.language,'en');
+    assert.deepEqual(tasks,[]);assert.deepEqual(timers,[]);assert.deepEqual(host.calls,[]);
+  } finally { Object.assign(host,{checking:false,spaces:[],focused:null}); }
+});
+
+test('pane navigation hands keyboard focus to the copy receiving the focus command', async () => {
+  const tasks=[];let focused=0;
+  const cx={notify(){},focus_handle:()=>({focus(){focused++;}}),spawn:fn=>tasks.push(fn),timer:{every(){},after(){}}};
+  const p=new Walkthrough();p.init(cx);
+  focused=0;host.commands=['focus'];
+  await assert.rejects(tasks.at(-1)(cx),/Command queue drained/);
+  assert.equal(focused,1);
+});
+
+test('every palette report action reaches the open walkthrough command handler', async () => {
+  const manifest=JSON.parse(await readFile(new URL('mod.json',root),'utf8'));
+  const tasks=[],actions=[];
+  const cx={notify(){},focus_handle:()=>({focus(){}}),spawn:fn=>tasks.push(fn),timer:{every(){},after(){}}};
+  const p=new Walkthrough();p.init(cx);p.view={};
+  p.generate=async()=>actions.push('generate');p.cancel=async()=>actions.push('cancel');
+  p.move=n=>actions.push(n===1?'next':'prev');p.copy=async()=>actions.push('copy');
+  p.chooseTask=mode=>actions.push('task:'+mode);p.go=i=>actions.push('page:'+i);
+  host.commands=manifest.palette.filter(item=>item.command.startsWith('walkthrough.')).map(item=>item.command);
+  await assert.rejects(tasks.at(-1)(cx),/Command queue drained/);
+  assert.deepEqual(actions,['generate','cancel','next','prev','copy','task:own','page:0']);
+  assert.equal(p.unreadOnly,true);
+});
+
+test('failed folder watches poll content and checkout changes without keeping the recorder permanently active', async () => {
+  const p=panel(),tasks=[];
+  p.repo.gitDir='/synthetic-worktree-admin';
+  Object.assign(p,{watchFallback:false,watchPollAt:0,watchStamp:null,record:false});
+  host.calls=[];
+  p.watch({spawn:fn=>tasks.push(fn)});
+  await Promise.all(tasks.map(fn=>fn(cx)));
+  assert.equal(tasks.length,2,'a linked worktree watches its tree and external git directory');
+  assert.equal(p.watchFallback,true);
+  let content='first',head='a'.repeat(40),fail=false;
+  host.exec=async(command,args)=>{
+    assert.equal(command,'git');
+    if(fail)throw new Error('Temporary git failure');
+    const stdout=args.includes('diff')&&!args.includes('--cached')?`diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+${content}\n`
+      :args.includes('branch')?'main\n':args.includes('rev-parse')?head+'\n':'';
+    return {code:0,stdout,stderr:''};
+  };
+  try {
+    await p.pollWatch();assert.equal(p.dirty,true);
+    const calls=host.calls.length;
+    p.dirty=false;p.treeChangedAt=7;
+    await p.pollWatch();assert.equal(host.calls.length,calls,'polls are throttled');
+    await p.pollWatch(p.watchPollAt);assert.equal(p.dirty,false);assert.equal(p.treeChangedAt,7);
+    content='second';await p.pollWatch(p.watchPollAt);assert.equal(p.dirty,true);assert.notEqual(p.treeChangedAt,7);
+    p.dirty=false;head='b'.repeat(40);await p.pollWatch(p.watchPollAt);assert.equal(p.dirty,true);
+    const stamp=p.watchStamp;p.dirty=false;fail=true;
+    await p.pollWatch(p.watchPollAt);assert.equal(p.watchStamp,stamp);assert.equal(p.dirty,false);
+    fail=false;content='third';await p.pollWatch(p.watchPollAt);assert.equal(p.dirty,true,'a failed scan is retried');
+    p.scope='commit';p.dirty=false;
+    const before=host.calls.length;
+    await p.pollWatch(p.watchPollAt);assert.equal(host.calls.length,before,'immutable reports need no tree poll');
+    p.record=true;p.treeChangedAt=7;content='fourth';
+    await p.pollWatch(p.watchPollAt);assert.notEqual(p.treeChangedAt,7);assert.equal(p.dirty,false,'recording tracks tree activity even beside an immutable report');
+  } finally { host.exec=null; }
+});
+
+test('a failed turns watch still discovers a new turn when none was open', async () => {
+  const p=panel(),tasks=[];
+  Object.assign(p,{turns:[],turn:null,turnPinned:false,background:[],turnsRead:0});
+  let list='';
+  host.exec=async(command,args)=>{
+    if(command==='/synthetic/.herdr/walkthrough/turns/'+'a'.repeat(16))throw new Error('Watch limit');
+    return {code:0,stdout:command==='sh'&&args[1].includes('hash-object')?'a'.repeat(40):command==='sh'?list:'',stderr:''};
+  };
+  try {
+    await startTurns(p,{spawn:fn=>tasks.push(fn)});
+    await tasks[0](cx);assert.equal(p.turnsPolling,true);
+    const started=Math.floor(Date.now()/1000);
+    list=`\x1e${started}-12345\n\x1fstart.meta\ntree=${'a'.repeat(40)}\nstarted=${started}\n\x1fstart.json\n{"prompt":"New task"}\n\x1fend.meta\ntree=${'b'.repeat(40)}\nended=${started+1}\n`;
+    p.turnsRead=0;
+    await turnTick(p,cx);
+    assert.equal(p.turns.length,1);assert.equal(p.turn.prompt,'New task');
+  } finally { host.exec=null; }
+});
+
+test('idle time uses core state timestamps without resetting when done becomes viewed idle', () => {
+  const p=panel(),a={address:'t1',status:'done',since:1000};host.agents=[a];
+  try {
+    assert.equal(idleSince(p,'t1',50_000),1000);
+    a.status='idle';assert.equal(idleSince(p,'t1',51_000),1000);
+    a.status='working';assert.equal(idleSince(p,'t1',52_000),null);
+    a.status='blocked';assert.equal(idleSince(p,'t1',53_000),null);
+    a.status='idle';a.since=null;
+    assert.equal(idleSince(p,'t1',54_000),54_000);
+    assert.equal(idleSince(p,'t1',55_000),54_000);
+    host.agents=[];assert.equal(idleSince(p,'t1',56_000),54_000);
+    assert.equal(idleSince(p,'gone',56_000),56_000);
+    for(const since of [undefined,NaN,0,-1,99_000]) {
+      p.idle.clear();host.agents=[{...a,since}];assert.equal(idleSince(p,'t1',57_000),57_000);
+    }
+  } finally { host.agents=[]; }
 });
