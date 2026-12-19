@@ -103,6 +103,12 @@ containing `"update your client"`. `serializeDocument(doc)` is
   or a home-directory path. `buildDocument` keeps only those six fields; the
   validator rejects unknown source fields and absolute/home paths in `task`,
   `source` and `generator`.
+- **Source label:** `source.label` is free text (a pull request title, a commit
+  subject, a turn's description). `/health`, `~/.config` and `/api/v2` are fine
+  there. Nothing else reaches it: `portableLabel` replaces the repository's own
+  path and any home directory, drive, share or `file:` URL with `…` before the
+  document is built, and the validator rejects those forms in a label. A turn's
+  label is fixed text; the prompt is shown to the model only.
 - Documents can still contain full diff source code, so stored documents and
   exports are private local files; sharing is always explicit.
 

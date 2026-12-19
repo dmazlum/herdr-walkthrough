@@ -77,7 +77,7 @@ export async function endTurn(runtime, top, turn, { interrupted = false } = {}) 
  * Whether this window (`owner`) records a repository's turns: one walkthrough
  * per repository does, so two open on it don't record each prompt twice. The
  * claim is renewed on every look and lapses a minute after its window stops
- * renewing it (closed, or gone with Harness).
+ * renewing it (closed, or its client has gone).
  */
 export async function claimRecorder(runtime, folder, owner) {
   if (!folder) return false;

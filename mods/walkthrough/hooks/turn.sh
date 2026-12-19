@@ -28,6 +28,7 @@
 KEEP=20
 MAX_BYTES=1048576
 
+# The mod resolves WALKTHROUGH_HOME on its own: set it the same for both, or turns are recorded where the mod does not read.
 base="${WALKTHROUGH_HOME:-${HOME}/.walkthrough}/turns"
 
 # A field of the hook's one-line JSON, when it is a plain string (no escapes).

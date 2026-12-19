@@ -15,6 +15,7 @@ import {
   validateDocument,
   documentEntry,
   documentFromLegacy,
+  portableLabel,
 } from "../packages/core/src/format.js";
 
 const patch = `diff --git a/a.txt b/a.txt
@@ -264,7 +265,7 @@ test("privacy path detection covers arbitrary Unix roots and Windows paths but a
   assert.equal(validateDocument(doc).ok, true);
 
   const leaking = [
-    ["embedded Unix path in source label", { source: { ...doc.source, label: "Read from /workspace/repo" } }],
+    ["home directory path in source label", { source: { ...doc.source, label: "Read from /home/alice/repo" } }],
     ["Unix path in source repoName", { source: { ...doc.source, repoName: "/workspace/repo" } }],
     ["Windows drive path in source label", { source: { ...doc.source, label: "Checkout C:\\Users\\alice\\repo" } }],
     ["Windows forward-slash drive path", { source: { ...doc.source, repoName: "C:/Users/alice/repo" } }],
@@ -273,12 +274,18 @@ test("privacy path detection covers arbitrary Unix roots and Windows paths but a
     ["file URL", { source: { ...doc.source, label: "See file:///workspace/repo" } }],
     ["Windows path in generator tool", { generator: { ...doc.generator, tool: "C:\\tools\\walkthrough" } }],
     ["Unix path in task short", { task: { ...doc.task, short: "Fix /workspace/repo" } }],
+    ["Unix path in task label", { task: { ...doc.task, label: "Fix /workspace/repo" } }],
+    ["Unix path in source key", { source: { ...doc.source, key: "pr:/workspace/repo" } }],
+    ["Unix path in source head", { source: { ...doc.source, head: "/workspace/repo" } }],
   ];
   for (const [name, change] of leaking) {
     assert.equal(validateDocument({ ...doc, ...change }).ok, false, name);
   }
 
   const allowed = [
+    ["path-like tokens in a source label", { source: { ...doc.source, label: "Pull request #7 (\"Add /health endpoint\"), fix redirect to /login" } }],
+    ["home shorthand and API paths in a source label", { source: { ...doc.source, label: "Use ~/.config for settings (see /api/v2)" } }],
+    ["Unix-looking path in a source label", { source: { ...doc.source, label: "Read from /workspace/repo" } }],
     ["relative source paths", { source: { ...doc.source, label: "Touches src/a.js, ./index.js and ../shared/util.js" } }],
     ["branch names", { source: { ...doc.source, base: "origin/main", head: "feat/absolute-paths" } }],
     ["https URL", { source: { ...doc.source, label: "PR https://github.com/acme/repo/pull/12" } }],
@@ -287,6 +294,27 @@ test("privacy path detection covers arbitrary Unix roots and Windows paths but a
   for (const [name, change] of allowed) {
     const result = validateDocument({ ...doc, ...change });
     assert.equal(result.ok, true, `${name}: ${result.errors.join("; ")}`);
+  }
+});
+
+test("portableLabel keeps free text and removes the repository and home paths from a label", () => {
+  const doc = buildDocument({
+    id: "doc-1",
+    generator,
+    source,
+    task: { from: "own", label: "Your task", short: "Fix a", key: "tk" },
+    diff: digest,
+    walkthrough,
+  });
+  assert.equal(portableLabel("Add /health endpoint", ["/synthetic/repo"]), "Add /health endpoint");
+  const inRepo = portableLabel("Fix /synthetic/repo/src/a.js and /synthetic/repository", ["/synthetic/repo"]);
+  assert.equal(inRepo.includes("/synthetic/repo"), false);
+  const home = portableLabel("Read /Users/alice/work/app, C:\\Users\\bob\\app and \\\\server\\share", []);
+  assert.doesNotMatch(home, /alice|bob|server|Users/);
+  assert.equal(portableLabel(home, []), home, "sanitizing is idempotent");
+  for (const label of [inRepo, home]) {
+    const result = validateDocument({ ...doc, source: { ...doc.source, label } });
+    assert.equal(result.ok, true, result.errors.join("; "));
   }
 });
 

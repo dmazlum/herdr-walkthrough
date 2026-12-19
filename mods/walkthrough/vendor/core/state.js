@@ -92,12 +92,7 @@ export async function withLock(runtime, name, fn, { waitMs = LOCK_WAIT_MS, stale
         // two waiters must not both remove, with the second deleting the fresh
         // lock the first just acquired.
         const claimDir = `${lockDir}.reclaim-${longHash(String(observed.mtimeMs))}`;
-        let claimed = false;
-        try {
-          claimed = await runtime.mkdir(claimDir);
-        } catch {
-          claimed = false;
-        }
+        const claimed = await claimStale(runtime, claimDir, staleMs);
         if (claimed) {
           let removed = false;
           try {
@@ -133,6 +128,26 @@ export async function withLock(runtime, name, fn, { waitMs = LOCK_WAIT_MS, stale
       }
     }
   }
+}
+
+/**
+ * Take the reclaim claim for a stale lock. A claim left by a process killed
+ * mid-reclaim is itself stale after the same rule, so it is removed and taken
+ * again; a fresh claim keeps the other waiter out.
+ */
+async function claimStale(runtime, claimDir, staleMs) {
+  const take = async () => {
+    try {
+      return await runtime.mkdir(claimDir);
+    } catch {
+      return false;
+    }
+  };
+  if (await take()) return true;
+  const held = await runtime.stat(claimDir);
+  if (!held || runtime.now() - held.mtimeMs <= staleMs) return false;
+  await runtime.remove(claimDir).catch(() => undefined);
+  return await take();
 }
 
 function entryPath(runtime, id) {

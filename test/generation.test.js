@@ -27,7 +27,7 @@ import {
   finishJob,
   keepFailedJob,
 } from "../packages/core/src/generation.js";
-import { MAX_UNTRACKED_BYTES } from "../packages/core/src/sources.js";
+import { MAX_UNTRACKED_BYTES, describe, sourceLabel } from "../packages/core/src/sources.js";
 import { makeTempRuntime } from "./helpers/temp-runtime.js";
 
 const patch = `diff --git a/a.txt b/a.txt
@@ -101,6 +101,21 @@ test("sourceMetaOf carries portable source fields and never repo.top", () => {
   // The fallback key and label come from sourceKey/describe when diff fields are absent.
   assert.equal(sourceMetaOf(repo, { kind: "staged" }, {}).key, "staged");
   assert.match(sourceMetaOf(repo, { kind: "staged" }, {}).label, /Staged changes/);
+  const turn = { kind: "turn", id: "t1", prompt: "Delete /Users/alice/secrets and the token sk-123", endTree: "abc" };
+  const turnMeta = sourceMetaOf(repo, turn, { sk: "turn:t1", what: describe(turn, repo) });
+  assert.equal(turnMeta.label, sourceLabel(turn, repo));
+  assert.doesNotMatch(JSON.stringify(turnMeta), /Delete|secrets|sk-123|alice/);
+});
+
+test("sourceMetaOf keeps path-like tokens in PR titles and commit subjects, but never repo.top or home paths", () => {
+  const repo = { top: "/Users/alice/work/repo", name: "repo", branch: "main" };
+  const commit = sourceMetaOf(repo, { kind: "commit", hash: "abc123def456", subject: "Add /health endpoint, fix redirect to /login" }, {});
+  assert.equal(commit.label, "Commit abc123def456 (\"Add /health endpoint, fix redirect to /login\"), against its first parent.");
+  const pr = sourceMetaOf(repo, { kind: "pr", number: 7, title: "Use ~/.config for settings (see /api/v2)", head: "fix", base: "main" }, {});
+  assert.match(pr.label, /Use ~\/\.config for settings \(see \/api\/v2\)/);
+  const leaky = sourceMetaOf(repo, { kind: "pr", number: 8, title: "Move /Users/alice/work/repo/src into /Users/alice/x", head: "fix", base: "main" }, {});
+  assert.doesNotMatch(JSON.stringify(leaky), /alice|work\/repo/);
+  assert.equal(JSON.stringify(leaky).includes(repo.top), false);
 });
 
 test("readDiff returns the digest with unread pseudo-files, sk, what and sourceMeta", async (t) => {
@@ -303,6 +318,55 @@ test("startJob writes the job, finishJob stores and validates a v1 document, and
   assert.equal(JSON.stringify(doc.source).includes("/synthetic/repo"), false);
   assert.equal(JSON.stringify(doc.source).includes(home), false);
   assert.equal(await runtime.stat(job.dir), null, "finish removes the claimed job folder");
+});
+
+test("a failure to remove the claimed job folder after the document is stored does not fail the job", async (t) => {
+  const { runtime, cleanup } = await tempWithClaude();
+  t.after(cleanup);
+  const { diff, repo, source, sourceMeta } = sample();
+  const key = keyFor(repo, diff, "haiku", "en");
+  const prompt = preparePrompt(diff, { language: "en", previous: null });
+  await startJob(runtime, repo, diff, { key, model: "haiku", language: "en", prompt, source, sourceMeta, tool: "herdr" });
+  let ready = null;
+  for (let i = 0; i < 250 && !ready; i++) {
+    const found = await jobOf(runtime, repo, diff.sk);
+    if (found?.done) ready = await finished(runtime, found);
+    if (!ready) await runtime.sleep(20);
+  }
+  assert.ok(ready, "job finished within 5s");
+
+  const stubborn = { ...runtime, remove: async (path) => {
+    if (path.includes(".taken-")) throw new Error("EBUSY: claimed folder is busy");
+    return await runtime.remove(path);
+  } };
+  const doc = await finishJob(stubborn, ready);
+  assert.equal(doc.id, key);
+  assert.ok(await readDocument(runtime, key), "the document is stored");
+  assert.deepEqual(await readPointer(runtime, placeKey(repo.top, diff.sk)), { key, top: repo.top, source: diff.sk });
+  assert.deepEqual(await runtime.readdir(paths(runtime).failed), [], "nothing is moved to failed");
+});
+
+test("a commit subject with path-like tokens generates and stores its document", async (t) => {
+  const { runtime, cleanup } = await tempWithClaude();
+  t.after(cleanup);
+  const { diff, repo } = sample();
+  const source = { kind: "commit", hash: "abc123def456", subject: "Add /health endpoint, fix redirect to /login" };
+  const sk = "commit:abc123def456";
+  const sourceMeta = sourceMetaOf(repo, source, { sk, what: describe(source, repo) });
+  const commitDiff = { ...diff, sk };
+  const key = keyFor(repo, commitDiff, "haiku", "en");
+  const prompt = preparePrompt(commitDiff, { language: "en", previous: null });
+  await startJob(runtime, repo, commitDiff, { key, model: "haiku", language: "en", prompt, source, sourceMeta, tool: "herdr" });
+  let ready = null;
+  for (let i = 0; i < 250 && !ready; i++) {
+    const found = await jobOf(runtime, repo, sk);
+    if (found?.done) ready = await finished(runtime, found);
+    if (!ready) await runtime.sleep(20);
+  }
+  assert.ok(ready, "job finished within 5s");
+  const doc = await finishJob(runtime, ready);
+  assert.match(doc.source.label, /Add \/health endpoint, fix redirect to \/login/);
+  assert.ok(await readDocument(runtime, key), "the document is stored");
 });
 
 test("startJob uses one slot per source, replacing the previous job and keeping other sources separate", async (t) => {

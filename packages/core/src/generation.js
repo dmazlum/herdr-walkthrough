@@ -285,6 +285,7 @@ export async function finishJob(runtime, job) {
   } catch {
     return null;
   }
+  let doc;
   try {
     const read = async (name) => (await runtime.readFile(`${claimed}/${name}`)) ?? "";
     const code = job.code ?? (await runtime.readFile(`${claimed}/code`));
@@ -298,7 +299,7 @@ export async function finishJob(runtime, job) {
     const diff = await readJson(runtime, `${claimed}/diff.json`);
     if (!diff) throw new Error("The job's diff snapshot is missing.");
     const { key, top, sk, sourceMeta, before, generator } = job.meta;
-    const doc = buildDocument({
+    doc = buildDocument({
       id: key,
       createdAt: new Date(runtime.now()).toISOString(),
       generator,
@@ -313,12 +314,13 @@ export async function finishJob(runtime, job) {
     await writeDocument(runtime, doc);
     await writePointer(runtime, placeKey(top, sk), { key, top, source: sk });
     await evictDocuments(runtime);
-    await removeDir(runtime, claimed);
-    return doc;
   } catch (e) {
     // A failure leaves the job's folder for a day, to see why.
     const kept = await keepFailedJob(runtime, job.dir.split("/").pop(), claimed);
     if (kept) e.message = `${e.message} · files in ${kept}`;
     throw e;
   }
+  // The document is stored: a folder that won't go is only left behind, never a failed job.
+  await removeDir(runtime, claimed).catch(() => undefined);
+  return doc;
 }

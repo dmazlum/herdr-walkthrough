@@ -450,6 +450,38 @@ test("withLock reclaims a stale lock left by a dead process", async (t) => {
   assert.equal(LOCK_STALE_MS, 10000);
 });
 
+test("withLock reclaims a stale lock whose reclaim claim was left by a killed process", async (t) => {
+  const { runtime, clock, cleanup } = await makeTempRuntime();
+  t.after(cleanup);
+  await initState(runtime);
+  const lock = `${paths(runtime).locks}/wedged-test`;
+  await runtime.mkdirp(lock);
+  const claim = `${lock}.reclaim-${longHash(String((await runtime.stat(lock)).mtimeMs))}`;
+  await runtime.mkdirp(claim);
+  clock.advance(LOCK_STALE_MS + 5000);
+  assert.equal(await withLock(runtime, "wedged-test", async () => "reclaimed", { waitMs: 0 }), "reclaimed");
+  assert.equal(await runtime.stat(lock), null, "lock released after the callback");
+  assert.equal(await runtime.stat(claim), null, "the stale claim is gone too");
+});
+
+test("a fresh reclaim claim still blocks a stale lock until it is itself stale", async (t) => {
+  const { runtime, clock, cleanup } = await makeTempRuntime();
+  t.after(cleanup);
+  await initState(runtime);
+  const lock = `${paths(runtime).locks}/claimed-test`;
+  await runtime.mkdirp(lock);
+  const claim = `${lock}.reclaim-${longHash(String((await runtime.stat(lock)).mtimeMs))}`;
+  clock.advance(LOCK_STALE_MS + 5000);
+  await runtime.mkdirp(claim);
+  await assert.rejects(
+    () => withLock(runtime, "claimed-test", async () => "never", { waitMs: 0 }),
+    (error) => /lock busy/.test(error.message),
+  );
+  assert.ok(await runtime.stat(lock), "the lock is not removed while a live claim holds it");
+  clock.advance(LOCK_STALE_MS + 5000);
+  assert.equal(await withLock(runtime, "claimed-test", async () => "reclaimed", { waitMs: 0 }), "reclaimed");
+});
+
 test("withLock rejects a fresh busy lock and releases after errors", async (t) => {
   const { runtime, cleanup } = await makeTempRuntime();
   t.after(cleanup);

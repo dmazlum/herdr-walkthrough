@@ -46,6 +46,39 @@ function leaksPath(value) {
     || FILE_URL.test(value);
 }
 
+// A source label is free text (a PR title or commit subject may hold "/health" or
+// "~/.config"), so only what names a home directory, a drive, a share or a file URL
+// counts as a leak there. portableLabel() removes these at construction.
+const LABEL_LEAKS = [
+  /(^|[^A-Za-z0-9._/\\-])\/(?:Users|home)\/[^\s/"'`<>()[\]{},;]+\//,
+  /(^|[^A-Za-z0-9_])[A-Za-z]:[\\/](?:Users[\\/][^\s\\/]+[\\/]?)?/,
+  /(^|[^A-Za-z0-9_\\])\\\\[A-Za-z0-9._$-]+\\/,
+  /(^|[^A-Za-z0-9._-])~\\/,
+  /(^|[^A-Za-z0-9+.-])file:\/{2}/i,
+];
+
+function leaksLabel(value) {
+  return typeof value === "string" && LABEL_LEAKS.some((re) => re.test(value));
+}
+
+/**
+ * A source label as a document may carry it: the repository's own path (`roots`)
+ * and any home, drive, share or file-URL path are replaced by "…". Ordinary
+ * path-like tokens such as "/health" are kept.
+ */
+export function portableLabel(text, roots = []) {
+  let out = String(text ?? "");
+  for (const root of roots) {
+    const known = String(root ?? "").replace(/[\\/]+$/, "");
+    if (known.length > 1) out = out.split(known).join("…");
+  }
+  for (const re of LABEL_LEAKS) {
+    const global = new RegExp(re.source, re.flags.includes("i") ? "gi" : "g");
+    out = out.replace(global, (match, lead = "") => `${lead}…`);
+  }
+  return out;
+}
+
 function pick(value, fields) {
   const out = {};
   if (!isObject(value)) return out;
@@ -250,7 +283,8 @@ function validateSource(source, errors) {
     }
   }
   for (const [key, val] of Object.entries(source)) {
-    if (SOURCE_FIELDS.includes(key) && leaksPath(val)) fail(`$.source.${key}`, "must not contain an absolute or home path");
+    if (key === "label" && leaksLabel(val)) fail("$.source.label", "must not contain a home directory, drive, share or file URL");
+    else if (SOURCE_FIELDS.includes(key) && key !== "label" && leaksPath(val)) fail(`$.source.${key}`, "must not contain an absolute or home path");
   }
 }
 

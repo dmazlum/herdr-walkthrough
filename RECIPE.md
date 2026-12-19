@@ -302,7 +302,7 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   Enter), then clears them. Agents offered: those in this space, the one the dialog opened
   over first, then the most recently active.
 - **Copy as Markdown** puts the walkthrough on the clipboard (through
-  `~/.herdr/walkthrough/clipboard.md` and `pbcopy`, else `wl-copy` or `xclip`): `## title`,
+  `~/.walkthrough/clipboard.md` and `pbcopy`, else `wl-copy` or `xclip`): `## title`,
   the summary, a `<sub>` line (what was read · model · language · cost), then per part a
   `###` heading and its blurb, and per step "**N. title**" with · **Key change** /
   · _Context_ / · _Outdated_, its text, each note as `> **Decision:** …`, for an outdated
@@ -319,11 +319,11 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
 - **Post to #12** asks first, in the footer: "Post this walkthrough as a comment on #12?
   Everyone who can see the pull request will see it." with a solid **Post** and Cancel (Esc
   cancels too). Post writes the Copy as Markdown text to
-  `~/.herdr/walkthrough/pr-comment.md` and runs `gh pr comment N --body-file …`; over
+  `~/.walkthrough/pr-comment.md` and runs `gh pr comment N --body-file …`; over
   65,536 characters it refuses. The footer says "Posted the walkthrough to #12." or why not.
 - Agent statuses (working, blocked, done, idle) are not shown; the agent dropdown names the
   program and the terminal.
-- **Last turn** reads `~/.herdr/walkthrough/turns/<repo>/` (`<repo>`: the first 16 digits of
+- **Last turn** reads `~/.walkthrough/turns/<repo>/` (`<repo>`: the first 16 digits of
   `printf %s <top> | git hash-object --stdin`), watched with `watchFolder`, newest turn
   first; the turn shown is the newest of the terminal the dialog opened over, else the
   newest, until one is picked by hand. A turn is `git diff <start tree> <end tree>` with
@@ -467,7 +467,7 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   untracked file as `diff --no-index /dev/null <file>`, branch `diff $(merge-base base
   HEAD)` plus untracked, commit `diff <first parent or empty tree> <hash>`. Base default:
   `origin/HEAD`, else origin/main, origin/master, main, master, trunk, develop.
-- The job: `~/.herdr/walkthrough/jobs/<place>/` with `system.txt`, `prompt.txt`,
+- The job: `~/.walkthrough/jobs/<place>/` with `system.txt`, `prompt.txt`,
   `schema.json`, `meta.json` (key, model, backend, language, alias → hunk id, deadline) and
   `run.sh`, started with `exec("sh", ["-c", "nohup sh \"$0\" \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 &",
   run.sh, program, model, seconds])`. The backend (`lib/job.js`; a preference, Claude Code
@@ -649,7 +649,7 @@ without copying again). It prints nothing and always exits 0.
   steps, each step's code under it, and "$0.00x" under the contents; the lockfile is under
   Not covered as "Generated file, not sent to the model."
 - `herdr-app do overlay.close` during a generation, wait, reopen: the walkthrough is there
-  and `~/.herdr/walkthrough/jobs/` is empty.
+  and `~/.walkthrough/jobs/` is empty.
 - Editing a file a step covers marks that step Outdated and shows the stale banner within
   a few seconds; the edit appears under Not covered; Regenerate brings a fresh walkthrough.
 - Branch on a feature branch defaults to `main` and includes its commits, its uncommitted

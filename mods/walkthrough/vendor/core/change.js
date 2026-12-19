@@ -1,8 +1,9 @@
 // Reading a source into the digest the model sees, plus the portable metadata
 // that names it in a document. Everything goes through the injected Runtime.
 
-import { loadSections, sourceKey, describe } from "./sources.js";
+import { loadSections, sourceKey, sourceLabel, describe } from "./sources.js";
 import { buildDigest } from "./digest.js";
+import { portableLabel } from "./format.js";
 
 /**
  * The portable `source` metadata of a document. Never carries repo.top or any
@@ -11,10 +12,11 @@ import { buildDigest } from "./digest.js";
  */
 export function sourceMetaOf(repo, source, diff = {}) {
   const key = diff?.sk ?? sourceKey(source);
-  const label = diff?.what ?? describe(source, repo);
+  const text = diff?.what && source?.kind !== "turn" ? diff.what : sourceLabel(source, repo);
+  const label = portableLabel(text, [repo?.top]);
   const head = source?.head
     ?? source?.hash
-    ?? (source?.kind === "branch" ? source?.head ?? repo?.branch ?? null : null);
+    ?? (source?.kind === "branch" ? repo?.branch ?? null : null);
   return {
     kind: source?.kind,
     key,
