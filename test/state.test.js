@@ -175,6 +175,58 @@ test("runtime helpers: paths, readJson/writeJson, copyTree and removeTree", asyn
   assert.equal(await runtime.stat(`${home}/to`), null);
 });
 
+test("copyTree writes through a temporary sibling and a failed copy leaves no partial destination", async (t) => {
+  const { runtime, home, cleanup } = await makeTempRuntime();
+  t.after(cleanup);
+  await runtime.writeFile(`${home}/from.txt`, "new content");
+  await runtime.writeFile(`${home}/to.txt`, "old content");
+  const originalCopy = runtime.copyFile;
+  runtime.copyFile = async (from, to) => {
+    await runtime.writeFile(to, "partial");
+    throw new Error("interrupted copy");
+  };
+  await assert.rejects(() => copyTree(runtime, `${home}/from.txt`, `${home}/to.txt`, { overwrite: true }), /interrupted copy/);
+  assert.equal(await runtime.readFile(`${home}/to.txt`), "old content", "destination is untouched until the atomic rename");
+  const leftovers = (await runtime.readdir(home)).filter((name) => name !== "from.txt" && name !== "to.txt" && name !== "bin");
+  assert.deepEqual(leftovers, [], "failed copy removes its temporary sibling");
+
+  // A retry succeeds through the same temporary-plus-rename path.
+  runtime.copyFile = originalCopy;
+  await copyTree(runtime, `${home}/from.txt`, `${home}/to.txt`, { overwrite: true });
+  assert.equal(await runtime.readFile(`${home}/to.txt`), "new content");
+});
+
+test("initState retries a migration whose file copy was interrupted without keeping a partial file", async (t) => {
+  const { runtime, home, cleanup } = await makeTempRuntime();
+  t.after(cleanup);
+  const legacy = `${home}/.herdr/walkthrough`;
+  const entryText = '{"legacy":"entry"}';
+  await runtime.writeFile(`${legacy}/entries/old.json`, entryText);
+  await runtime.writeFile(`${legacy}/preferences.md`, "Be concise.\n");
+
+  const originalCopy = runtime.copyFile;
+  let failed = false;
+  runtime.copyFile = async (from, to) => {
+    if (!failed && from.endsWith("/entries/old.json")) {
+      failed = true;
+      await runtime.writeFile(to, '{"partial":');
+      throw new Error("interrupted migration");
+    }
+    return originalCopy(from, to);
+  };
+  await assert.rejects(() => initState(runtime), /interrupted migration/);
+  assert.equal(await runtime.stat(`${home}/.walkthrough/entries/old.json`), null, "no partial entry is visible at the final path");
+  assert.equal(await runtime.stat(paths(runtime).marker), null);
+  assert.deepEqual(await runtime.readdir(`${home}/.walkthrough/entries`), []);
+
+  runtime.copyFile = originalCopy;
+  const retried = await initState(runtime);
+  assert.equal(retried.migrated, true);
+  assert.equal(await runtime.readFile(`${home}/.walkthrough/entries/old.json`), entryText);
+  assert.equal(await runtime.readFile(`${home}/.walkthrough/preferences.md`), "Be concise.\n");
+  assert.equal(typeof (await readJson(runtime, paths(runtime).marker)).at, "number");
+});
+
 test("initState creates the canonical directory and leaves no marker without legacy data", async (t) => {
   const { runtime, home, cleanup } = await makeTempRuntime();
   t.after(cleanup);
@@ -332,6 +384,40 @@ test("evictDocuments enforces the total size cap, dropping least-recently-used f
   assert.equal(await runtime.stat(`${paths(runtime).comments}/doc-b`), null);
   assert.equal(MAX_ENTRY_BYTES, 256 * 1024 * 1024);
   assert.equal(MAX_ENTRIES, 200);
+});
+
+test("concurrent waiters reclaiming one stale lock do not overlap their critical sections", async (t) => {
+  const { runtime, clock, cleanup } = await makeTempRuntime();
+  t.after(cleanup);
+  await initState(runtime);
+  const stale = `${paths(runtime).locks}/stale-race`;
+  assert.equal(await runtime.mkdir(stale), true);
+  clock.advance(LOCK_STALE_MS + 5000);
+
+  const events = [];
+  let active = 0;
+  let peak = 0;
+  const worker = (label) => withLock(
+    runtime,
+    "stale-race",
+    async () => {
+      active += 1;
+      peak = Math.max(peak, active);
+      events.push(`${label}-start`);
+      await runtime.sleep(20);
+      events.push(`${label}-end`);
+      active -= 1;
+    },
+    { waitMs: 3000 },
+  );
+  await Promise.all([worker("a"), worker("b"), worker("c")]);
+  assert.equal(peak, 1, `critical sections overlapped: ${events.join(", ")}`);
+  assert.equal(events.length, 6);
+  for (let i = 0; i < events.length; i += 2) {
+    assert.match(events[i], /-start$/);
+    assert.equal(events[i + 1], events[i].replace("-start", "-end"));
+  }
+  assert.deepEqual(await runtime.readdir(paths(runtime).locks), [], "no locks or claim directories remain");
 });
 
 test("saveRead merges concurrent writers under a per-repository lock", async (t) => {

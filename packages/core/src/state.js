@@ -86,10 +86,39 @@ export async function withLock(runtime, name, fn, { waitMs = LOCK_WAIT_MS, stale
         acquired = true;
         break;
       }
-      const stat = await runtime.stat(lockDir);
-      if (stat && runtime.now() - stat.mtimeMs > staleMs) {
-        await runtime.remove(lockDir);
-        continue;
+      const observed = await runtime.stat(lockDir);
+      if (observed && runtime.now() - observed.mtimeMs > staleMs) {
+        // Claim this exact observed stale lock exclusively before removing it:
+        // two waiters must not both remove, with the second deleting the fresh
+        // lock the first just acquired.
+        const claimDir = `${lockDir}.reclaim-${longHash(String(observed.mtimeMs))}`;
+        let claimed = false;
+        try {
+          claimed = await runtime.mkdir(claimDir);
+        } catch {
+          claimed = false;
+        }
+        if (claimed) {
+          let removed = false;
+          try {
+            const current = await runtime.stat(lockDir);
+            if (
+              current
+              && current.mtimeMs === observed.mtimeMs
+              && runtime.now() - current.mtimeMs > staleMs
+            ) {
+              await runtime.remove(lockDir);
+              removed = true;
+            }
+          } finally {
+            try {
+              await runtime.remove(claimDir);
+            } catch {
+              // Best effort cleanup of the claim directory.
+            }
+          }
+          if (removed) continue;
+        }
       }
       if (runtime.now() - started >= waitMs) throw new Error(`lock busy: ${name}`);
       await runtime.sleep(25);

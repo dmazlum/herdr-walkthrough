@@ -24,6 +24,8 @@
  * @property {(note: { title: string, body: string, level?: string }) => void} notify
  */
 
+let copyCounter = 0;
+
 /** The parent directory of a path using either separator, without importing node:path. */
 function parentOf(path) {
   const text = String(path);
@@ -93,7 +95,21 @@ export async function copyTree(runtime, from, to, { overwrite = false } = {}) {
   if (!stat.isDirectory) {
     if (!overwrite && (await runtime.stat(to))) return;
     await runtime.mkdirp(parentOf(to));
-    await runtime.copyFile(from, to);
+    // Copy to a temporary sibling and rename atomically so an interrupted copy
+    // never leaves a partial file at the destination (which a retry would skip).
+    copyCounter += 1;
+    const temp = `${to}.tmp-${Math.floor(runtime.now()).toString(36)}-${copyCounter.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      await runtime.copyFile(from, temp);
+      await runtime.rename(temp, to);
+    } catch (error) {
+      try {
+        await runtime.remove(temp);
+      } catch {
+        // Best effort cleanup of the incomplete temporary sibling.
+      }
+      throw error;
+    }
     return;
   }
   await runtime.mkdirp(to);

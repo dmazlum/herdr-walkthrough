@@ -91,14 +91,18 @@ export async function makeTempRuntime({ now, env = {} } = {}) {
     async mkdir(path) {
       try {
         await fsMkdir(path);
-        return true;
       } catch (error) {
         if (error?.code === "EEXIST") return false;
         throw error;
       }
+      const at = clock.now() / 1000;
+      await utimes(path, at, at);
+      return true;
     },
     async mkdirp(path) {
       await fsMkdir(path, { recursive: true });
+      const at = clock.now() / 1000;
+      await utimes(path, at, at);
     },
     async remove(path) {
       await fsRm(path, { recursive: true, force: true });
