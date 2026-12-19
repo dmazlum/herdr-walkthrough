@@ -29,10 +29,21 @@ const isCount = (value) => Number.isInteger(value) && value >= 0;
 const cloneJson = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
 // Absolute paths and home-directory paths must never travel in portable metadata.
+// A Unix path is an embedded token starting with "/" (but not the "//" of a URL);
+// Windows drive and UNC paths, home paths and file: URLs are rejected as well.
+const UNIX_ABSOLUTE = /(^|[^A-Za-z0-9._/\\-])\/(?!\/)[^\s"'`<>()[\]{},;]/;
+const WINDOWS_DRIVE = /(^|[^A-Za-z0-9_])[A-Za-z]:[\\/]/;
+const WINDOWS_UNC = /(^|[^A-Za-z0-9_\\])\\\\[A-Za-z0-9._$-]+\\/;
+const HOME_PATH = /(^|[^A-Za-z0-9._-])~[\\/]/;
+const FILE_URL = /(^|[^A-Za-z0-9+.-])file:\/{2}/i;
+
 function leaksPath(value) {
   if (typeof value !== "string") return false;
-  return /^(?:\/|~\/)/.test(value)
-    || /(^|[^A-Za-z0-9._-])\/(?:Users|home|root|private|var|tmp|opt|Volumes)\//.test(value);
+  return UNIX_ABSOLUTE.test(value)
+    || WINDOWS_DRIVE.test(value)
+    || WINDOWS_UNC.test(value)
+    || HOME_PATH.test(value)
+    || FILE_URL.test(value);
 }
 
 function pick(value, fields) {

@@ -252,6 +252,44 @@ test("documents never carry task text/context, absolute paths or home paths", ()
   assert.equal(validateDocument({ ...doc, task: { ...doc.task, context: "leak" } }).ok, false);
 });
 
+test("privacy path detection covers arbitrary Unix roots and Windows paths but allows relative paths and URLs", () => {
+  const doc = buildDocument({
+    id: "doc-1",
+    generator,
+    source,
+    task: { from: "own", label: "Your task", short: "Fix a", key: "tk" },
+    diff: digest,
+    walkthrough,
+  });
+  assert.equal(validateDocument(doc).ok, true);
+
+  const leaking = [
+    ["embedded Unix path in source label", { source: { ...doc.source, label: "Read from /workspace/repo" } }],
+    ["Unix path in source repoName", { source: { ...doc.source, repoName: "/workspace/repo" } }],
+    ["Windows drive path in source label", { source: { ...doc.source, label: "Checkout C:\\Users\\alice\\repo" } }],
+    ["Windows forward-slash drive path", { source: { ...doc.source, repoName: "C:/Users/alice/repo" } }],
+    ["Windows UNC path", { source: { ...doc.source, label: "Share \\\\server\\share\\repo" } }],
+    ["Windows home path", { source: { ...doc.source, label: "From ~\\repo" } }],
+    ["file URL", { source: { ...doc.source, label: "See file:///workspace/repo" } }],
+    ["Windows path in generator tool", { generator: { ...doc.generator, tool: "C:\\tools\\walkthrough" } }],
+    ["Unix path in task short", { task: { ...doc.task, short: "Fix /workspace/repo" } }],
+  ];
+  for (const [name, change] of leaking) {
+    assert.equal(validateDocument({ ...doc, ...change }).ok, false, name);
+  }
+
+  const allowed = [
+    ["relative source paths", { source: { ...doc.source, label: "Touches src/a.js, ./index.js and ../shared/util.js" } }],
+    ["branch names", { source: { ...doc.source, base: "origin/main", head: "feat/absolute-paths" } }],
+    ["https URL", { source: { ...doc.source, label: "PR https://github.com/acme/repo/pull/12" } }],
+    ["spaced slash", { source: { ...doc.source, label: "Status: on / off" } }],
+  ];
+  for (const [name, change] of allowed) {
+    const result = validateDocument({ ...doc, ...change });
+    assert.equal(result.ok, true, `${name}: ${result.errors.join("; ")}`);
+  }
+});
+
 test("the checked fixture satisfies the validator and the published schema", () => {
   const fixture = JSON.parse(readFileSync(fileURLToPath(new URL("./fixtures/walkthrough-v1.json", import.meta.url)), "utf8"));
   const schema = JSON.parse(readFileSync(fileURLToPath(new URL("../schemas/walkthrough.v1.schema.json", import.meta.url)), "utf8"));
