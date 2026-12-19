@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildHerdrRuntime } from "../mods/walkthrough/runtime.js";
@@ -97,6 +97,42 @@ test("buildHerdrRuntime implements the Runtime file and directory contract", asy
   assert.equal(await runtime.readdir(`${home}/nested`), null);
   assert.equal(await runtime.stat(`${home}/nested`), null);
   assert.equal(await runtime.readFile(`${home}/nested/a.txt`), null);
+});
+
+test("stat uses the BSD epoch-seconds format (%m) when GNU stat is unavailable", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "walkthrough-runtime-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bin = join(root, "bin");
+  const home = join(root, "home");
+  const lock = join(home, "lock");
+  mkdirSync(bin, { recursive: true });
+  mkdirSync(lock, { recursive: true });
+  writeFileSync(join(bin, "stat"), `#!/bin/sh
+case "$1" in
+  -c) echo "stat: illegal option -- c" >&2; exit 1 ;;
+  -f)
+    case "$2" in
+      '%m|%z') printf '1700000000|42\\n'; exit 0 ;;
+      *) echo "bad format: $2" >&2; exit 1 ;;
+    esac ;;
+  *) exit 1 ;;
+esac
+`);
+  chmodSync(join(bin, "stat"), 0o755);
+  const bindings = {
+    exec: (command, args = [], options = {}) => nodeExec(command, args, {
+      cwd: options.cwd,
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...(options.env ?? {}) },
+    }),
+    home: () => home,
+    appHome: () => join(root, "app"),
+    readTextFile: async () => null,
+    writeTextFile: async () => null,
+    notify: () => {},
+  };
+  const runtime = buildHerdrRuntime(bindings);
+  const st = await runtime.stat(lock);
+  assert.deepEqual(st, { mtimeMs: 1700000000 * 1000, size: 42, isDirectory: true });
 });
 
 test("exec merges explicit env over inherited PATH, normalizes rejections, and notify forwards", async (t) => {

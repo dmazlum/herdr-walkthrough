@@ -231,6 +231,35 @@ test('task page shows task text only from the current matching task, keeping leg
   assert.doesNotMatch(matching, /secret old task/);
 });
 
+test('a send whose comment delete fails keeps that comment listed and surfaces the failure', async () => {
+  const p=panel(), sendCx={notify(){}, stop_propagation(){}};
+  p.shown.entry.id='doc-send';
+  p.space=null;p.from=null;
+  p.comments=[
+    {id:'c1', sk:'uncommitted', scope:'working', path:'schema.sql', line:1, kind:'+', text:'first'},
+    {id:'c2', sk:'uncommitted', scope:'working', path:'schema.sql', line:12, kind:'+', text:'second'},
+  ];
+  host.agents=[{address:'t1', program:{name:'Claude'}, seq:1, space:null}];
+  let sent=null;
+  host.exec=async(command,args=[])=>{
+    if(Array.isArray(command)){sent=command;return {code:0,stdout:'',stderr:''};}
+    if(command==='sh'&&args[0]==='-c')return {code:0,stdout:'1700000000|10|0\n',stderr:''};
+    if(command==='rm'){
+      const path=String(args[args.length-1]);
+      if(path.includes('/c2.json'))throw new Error('permission denied');
+      return {code:0,stdout:'',stderr:''};
+    }
+    return {code:0,stdout:'',stderr:''};
+  };
+  try {
+    await p.send(sendCx);
+    assert.ok(sent,'hc send was called');
+    assert.match(sent[2],/Comments from reading/);
+    assert.deepEqual(p.comments.map((c)=>c.id),['c2']);
+    assert.match(String(p.sent),/Couldn't remove 1 sent comment.*permission denied/);
+  } finally {host.agents=[];host.exec=null;}
+});
+
 test('a report opens on Recap while unread, else on its first unread step', () => {
   const p=panel();
   assert.equal(p.openingPage(),0);

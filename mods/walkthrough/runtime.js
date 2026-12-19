@@ -17,7 +17,7 @@ const messageOf = (error) => {
   return "exec failed";
 };
 
-const STAT = `if out=$(stat -c '%Y|%s' "$1" 2>/dev/null); then :; else out=$(stat -f '%Fm|%z' "$1" 2>/dev/null) || exit 1; fi
+const STAT = `if out=$(stat -c '%Y|%s' "$1" 2>/dev/null); then :; else out=$(stat -f '%m|%z' "$1" 2>/dev/null) || exit 1; fi
 if [ -d "$1" ]; then kind=1; else kind=0; fi
 printf '%s|%s\\n' "$out" "$kind"`;
 

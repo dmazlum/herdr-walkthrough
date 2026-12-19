@@ -873,13 +873,25 @@ export class Walkthrough {
     const r = await hc(["send", agent.address, formatComments(message, this.diff?.what ?? "a change", { mixed })]).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
     if (r.code === 0) {
       const docId = this.shown?.entry?.id;
+      const failed = [];
       if (docId) {
         for (const c of mine) {
-          if (c.id) await deleteComment(docId, c.id).catch(() => undefined);
+          if (!c.id) continue;
+          try {
+            await deleteComment(docId, c.id);
+          } catch (e) {
+            failed.push({ comment: c, error: e });
+          }
         }
       }
-      this.flash(`Sent ${mine.length} comment${mine.length === 1 ? "" : "s"} to ${agent.program?.name ?? agent.address}.`);
-      this.comments = this.comments.filter((c) => !mine.includes(c));
+      const retained = new Set(failed.map(({ comment }) => comment));
+      this.comments = this.comments.filter((c) => !mine.includes(c) || retained.has(c));
+      if (failed.length) {
+        const reason = String(failed[0].error?.message ?? failed[0].error ?? "unknown error");
+        this.flash(`Couldn't remove ${failed.length} sent comment${failed.length === 1 ? "" : "s"} from disk: ${reason}. They are still listed here.`);
+      } else {
+        this.flash(`Sent ${mine.length} comment${mine.length === 1 ? "" : "s"} to ${agent.program?.name ?? agent.address}.`);
+      }
     } else {
       this.flash(`Couldn't send: ${(r.stderr || r.stdout || "hc send failed").trim()}`);
     }
