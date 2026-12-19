@@ -434,3 +434,18 @@ test("Codex reads only a successful final message and reports authentication err
   assert.throws(() => readOutcome({ ...files, out: null, code: "127" }), /codex exited with 127/);
   assert.throws(() => readOutcome({ ...files, out: "bad output" }), /not JSON/);
 });
+
+test("Codex reports a missing final message after a successful exit", () => {
+  for (const out of [null, "", " \n"]) {
+    assert.throws(() => readOutcome({ backend: "codex", code: "0\n", out, err: "" }),
+      { code: "failed", message: "Codex returned no final message in out.json." });
+  }
+});
+
+test("Codex recognizes a standalone login error and preserves the diagnostic", () => {
+  const err = "Error: Not logged in.";
+  for (const code of ["1", "0"]) {
+    assert.throws(() => readOutcome({ backend: "codex", code, out: null, err }),
+      { code: "login", message: err });
+  }
+});

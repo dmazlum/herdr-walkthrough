@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { repoAt, currentHead, repositoryStamp, loadSections, defaultBase, baseChoices, recentCommits, sourceKey, describe, MAX_UNTRACKED_BYTES, pullRequests, ghError, turnsKey } from "../mods/walkthrough/lib/sources.js";
 import { buildDigest } from "../mods/walkthrough/lib/digest.js";
 import { jobScript, readOutcome } from "../mods/walkthrough/lib/job.js";
+import { schemaFor } from "../mods/walkthrough/lib/walkthrough.js";
 import { chmodSync, readFileSync, existsSync, utimesSync } from "node:fs";
 
 const exec = (cmd, args, { cwd } = {}) => new Promise((resolve) => execFile(cmd, args, { cwd, maxBuffer: 1 << 26 },
@@ -491,14 +492,18 @@ echo "$@" > args.txt
 cat > input.txt
 echo "unrelated stdout"
 while [ "$#" -gt 0 ]; do
+  if [ "$1" = "--output-schema" ]; then cat "$2" > received-schema.json || exit 1; fi
   if [ "$1" = "--output-last-message" ]; then echo '{"title":"Report"}' > "$2"; exit 0; fi
   shift
 done
 exit 1`, { mode: 0o755 });
+  writeFileSync(join(job, "schema.json"), JSON.stringify(schemaFor(false)));
   writeFileSync(join(job, "prompt.txt"), "instructions\n\ndiff $(false)");
   writeFileSync(join(job, "run.sh"), jobScript("codex"));
-  await exec("sh", ["run.sh", program, "", "10"], { cwd: job });
+  await exec("sh", [join(job, "run.sh"), program, "", "10"]);
   const read = (name) => readFileSync(join(job, name), "utf8");
+  assert.equal(read("code").trim(), "0", read("err.txt"));
+  assert.deepEqual(JSON.parse(read("received-schema.json")), schemaFor(false));
   assert.match(read("args.txt"), /^exec --ephemeral --skip-git-repo-check --sandbox read-only .*--output-schema schema.json --output-last-message out.json -$/m);
   assert.doesNotMatch(read("args.txt"), /--model|diff/);
   assert.equal(read("input.txt"), read("prompt.txt"));

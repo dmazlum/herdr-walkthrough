@@ -377,8 +377,8 @@ export async function startJob(repo, diff, { key, model, language, prompt, sourc
     task: task ? { from: task.from, label: task.label, short: task.short, text: task.text, context: task.context ?? "", key: taskKey(task) } : null,
   };
   const schema = schemaFor(Boolean(task));
-  // Claude Code holds the answer to the schema (--json-schema). pi can't, so the schema goes in its
-  // system prompt and the answer is parsed from text.
+  // Claude Code takes inline JSON (--json-schema). Codex reads schema.json
+  // (--output-schema) and writes its final message to out.json. pi needs the schema in its prompt.
   const system = backend === "pi" ? `${prompt.system}\n\nAnswer with ONE JSON object that matches this JSON Schema exactly, and nothing else:\n${JSON.stringify(schema)}` : prompt.system;
   await writeTextFile(`${dir}/system.txt`, system, null);
   // Codex takes one stdin prompt. Keep the diff out of argv even on large jobs.

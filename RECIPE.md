@@ -132,12 +132,12 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
      makes sense" 24px semibold, one 13.5px paragraph in `muted`, chips for files, hunks,
      "≈ 3k tokens" (red past the limit), "N generated, not sent", "N not read" and, with a
      task, "Task: prompt" in `accent` (tooltip: where it came from), red
-     notices when `claude` is missing or the diff is too large, the solid
+     notices when the selected CLI (`claude`, `codex` or `pi`) is missing or the diff is too large, the solid
      "Generate walkthrough with Haiku" button and "in English", then a bordered card (radius
      12, on `surface`) listing the changed files (32px rows: path, a "generated" chip, status, `+n` in `ansi2`, `−n` in
      `ansi1`);
    - **progress** (first generation running), centered: ✓ Read the diff (N hunks), a
-     spinner on "Asking Claude Haiku" with the elapsed `m:ss`, ○ Putting the steps together,
+     spinner on "Asking Claude (Haiku)" or the selected backend and model with the elapsed `m:ss`, ○ Putting the steps together,
      a line saying it runs in the background, and Cancel;
    - **the walkthrough**: a 248px contents column (right border) and the page.
      - Contents, on `surface`: the title 14.5px semibold, the summary 12px `muted` (line
@@ -485,7 +485,9 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   while its start time matches), starts a watchdog beside it that kills the run after
   `seconds` (checking every 3 s and leaving with it), waits, writes `code`. Starting a job
   over a folder whose run is still alive kills that run first. Claude's answer is
-  `structured_output`, else the JSON in `result`; pi's is the JSON in the text of its last
+  `structured_output`, else the JSON in `result`. After a successful exit, the mod reads
+  Codex's final JSON message from `out.json` and ignores stdout. A missing or empty
+  message fails the job. For pi, the mod parses the JSON in the text of its last
   `turn_end` event. A failed job's folder is moved to `failed/` for a day.
 - Storage: `entries/<key>.json` (key: hash of version, prompt version, repo, scope, model,
   language, `preferences.md` and the path, status and hunk ids of every file the model

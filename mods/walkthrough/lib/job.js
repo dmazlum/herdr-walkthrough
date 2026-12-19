@@ -6,9 +6,7 @@
 
 import { parseJson } from "./walkthrough.js";
 
-// Who writes the walkthrough. Claude Code is the default: its structured output
-// (--json-schema) is far more reliable than a schema in the prompt. pi has no
-// structured output, so its answer is parsed from text.
+// Claude Code (default) and Codex accept a schema. pi gets it in the prompt.
 export const BACKENDS = [
   { key: "claude", name: "Claude Code", program: "claude", writer: "Claude", about: "Written by `claude -p`, with structured output" },
   { key: "codex", name: "Codex", program: "codex", writer: "Codex", about: "Written by `codex exec`, with structured output" },
@@ -113,7 +111,7 @@ echo $? > code.tmp && mv code.tmp code
 `;
 }
 
-const loginLike = /api key|credential|log ?in|auth/i;
+const loginLike = /api key|credential|log ?in|not logged in|auth/i;
 const firstLine = (t) => String(t ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
 const fromErr = (err, code, program) => String(err ?? "").trim().split("\n").filter(Boolean).slice(-3).join(" ") || `${program} exited with ${String(code ?? "?").trim()}`;
 
@@ -125,8 +123,9 @@ const fromErr = (err, code, program) => String(err ?? "").trim().split("\n").fil
  */
 export function readOutcome({ backend = DEFAULT_BACKEND, out, err, code }) {
   if (backend === "codex") {
-    if ((code != null && String(code).trim() !== "0") || !out?.trim()) {
-      const why = fromErr(err, code, "codex");
+    const failed = code != null && String(code).trim() !== "0";
+    if (failed || !out?.trim()) {
+      const why = failed || err?.trim() ? fromErr(err, code, "codex") : "Codex returned no final message in out.json.";
       throw Object.assign(new Error(why), { code: loginLike.test(why) || /401|sign in/i.test(why) ? "login" : "failed" });
     }
     return { raw: parseJson(out), cost: null };
