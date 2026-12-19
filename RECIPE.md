@@ -38,7 +38,7 @@ matching reading section, or to the relevant Contract or Not covered page.
 Conditional database, Protobuf and API contract pages follow Recap and Task before the
 code steps. Each change has a before/after comparison, its own exact source diff toggle
 and links to matching walkthrough steps. Stale source and changes without a matching step
-are marked. Contract and Recap labels (`lib/contract-language.js`, `lib/recap-language.js`),
+are marked. Contract and Recap labels (`packages/core/src/contract-language.js`, `packages/core/src/recap-language.js`),
 in the UI and the Markdown, follow the saved report's language (not the picker's); a few
 blueprint hints and the step labels are English. Generation explicitly
 requests the chosen language. Existing wrong-language prose needs regeneration. Older
@@ -227,7 +227,7 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
        in the terminal font, `muted`; 21px lines in the terminal font 11.5px with a 2px left
        edge (`ansi2` added, `ansi1` removed, transparent otherwise): number (as wide as the
        largest number in the block needs, 7px a digit + 8, right-aligned, `dim`), sign (`ansi2`/`ansi1`), text unwrapped and coloured by
-       `lib/highlight.js` from the theme: keywords `ansi5`, strings `ansi2`, numbers and
+       `packages/core/src/highlight.js` from the theme: keywords `ansi5`, strings `ansi2`, numbers and
        constants (true, null, None …) `ansi3`, calls `ansi4`, Capitalised names `ansi6`,
        comments `dim`, the rest `foreground`. The comment style follows the extension (`#`
        for Python, Ruby, shell, YAML …, else `//` and `/* */`); Markdown, JSON, text and
@@ -302,7 +302,7 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   Enter), then clears them. Agents offered: those in this space, the one the dialog opened
   over first, then the most recently active.
 - **Copy as Markdown** puts the walkthrough on the clipboard (through
-  `~/.herdr/walkthrough/clipboard.md` and `pbcopy`, else `wl-copy` or `xclip`): `## title`,
+  `~/.walkthrough/clipboard.md` and `pbcopy`, else `wl-copy` or `xclip`): `## title`,
   the summary, a `<sub>` line (what was read · model · language · cost), then per part a
   `###` heading and its blurb, and per step "**N. title**" with · **Key change** /
   · _Context_ / · _Outdated_, its text, each note as `> **Decision:** …`, for an outdated
@@ -319,11 +319,11 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
 - **Post to #12** asks first, in the footer: "Post this walkthrough as a comment on #12?
   Everyone who can see the pull request will see it." with a solid **Post** and Cancel (Esc
   cancels too). Post writes the Copy as Markdown text to
-  `~/.herdr/walkthrough/pr-comment.md` and runs `gh pr comment N --body-file …`; over
+  `~/.walkthrough/pr-comment.md` and runs `gh pr comment N --body-file …`; over
   65,536 characters it refuses. The footer says "Posted the walkthrough to #12." or why not.
 - Agent statuses (working, blocked, done, idle) are not shown; the agent dropdown names the
   program and the terminal.
-- **Last turn** reads `~/.herdr/walkthrough/turns/<repo>/` (`<repo>`: the first 16 digits of
+- **Last turn** reads `~/.walkthrough/turns/<repo>/` (`<repo>`: the first 16 digits of
   `printf %s <top> | git hash-object --stdin`), watched with `watchFolder`, newest turn
   first; the turn shown is the newest of the terminal the dialog opened over, else the
   newest, until one is picked by hand. A turn is `git diff <start tree> <end tree>` with
@@ -350,7 +350,7 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   objects that `git gc` removed.
 - Picking a turn pins it, unless it is the one that would be picked anyway. A pinned turn
   no longer listed (20 newer ones came) unpins: the newest is followed again.
-- **Task** (`lib/task.js`): what a source is matched against, read with the diff on each
+- **Task** (`packages/core/src/task.js`): what a source is matched against, read with the diff on each
   reload. Found: a turn's prompt (unwrapped from `<hc from>`), with up to 3 earlier prompts
   of its session as context; a pull request's title and body (from the `gh pr list` call,
   which asks for `body` too), HTML comments and anything between `<!-- walkthrough -->` and
@@ -365,10 +365,10 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   `tool_result`, `isSidechain`, `isMeta`; an image's base64 `data` emptied, never a line
   cut; at most 4 MB in all; then compaction summaries, non-human origins, commands and
   their output dropped, each `uuid` once); and the prompts typed into pi, codex and opencode
-  there (`lib/agents.js`: session files under `~/.pi/agent/sessions/` and
+  there (`packages/core/src/agents.js`: session files under `~/.pi/agent/sessions/` and
   `~/.codex/sessions/` written since then, whose first line's `cwd` is the repository or
   below it, read whole 4 at a time; opencode's database read-only by
-  `lib/opencode-prompts.py`, which prints `{"error"}` and exits 2 when its tables aren't
+  `packages/core/src/opencode-prompts.py`, which prints `{"error"}` and exits 2 when its tables aren't
   as expected, said once in a notification), read at most every 5 s; with none there, the recorded turns' prompts since
   then. Slash commands alone, "[Request interrupted …" and empty prompts are no task. At
   most 6,000 characters (2,000 per message; past that the first and the newest that fit).
@@ -429,7 +429,7 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   as failed. A result saved for another repository counts as never checked; `off` holds
   for any.
 - A release is offered when its tag (`v1.2.3`) is newer than `VERSION` in
-  `lib/update.js`, which must equal `package.json`'s and `mod.json`'s version (a test
+  `packages/core/src/update.js`, which must equal `package.json`'s and `mod.json`'s version (a test
   checks it). A tag of another shape offers nothing until the next day's check; a failed
   request or no network offers nothing and is tried again an hour later. A saved check
   time in the future (a clock that was wrong) counts as long ago.
@@ -438,18 +438,19 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   (copies it, with a "Copied" notification), and links **What changed** (opens the
   release's page only if it is on `https://github.com/dmazlum/herdr-walkthrough/`, else
   the releases page), **Later** (hides that release until a newer one) and **Stop
-  checking** (sets `off` for good). `CHECK = false` in `lib/update.js` turns it off before
+  checking** (sets `off` for good). `CHECK = false` in `packages/core/src/update.js` turns it off before
   it ever asks (an update puts it back).
 - A release bumps the version in `package.json`, `mods/walkthrough/mod.json` and
-  `VERSION` in `lib/update.js`.
+  `VERSION` in `packages/core/src/update.js`.
 
 ## Built from
 
 - `mods/walkthrough/mod.json`: `{ "place": "none", "title": "Walkthrough", "overlay": {
   "kind": "dialog", "modal": true, "width": 0.9, "height": 0.9 } }`.
-- `main.js` (the `View`), `view.js` (state and drawing), `engine.js` (cache and job, the
-  only file that touches the disk besides git), `ui.js` (button, chip, menu, dropdown face).
-- `lib/` is plain JavaScript taking `exec` as an argument, tested with `node --test`:
+- `main.js` (the `View`), `view.js` (state and drawing), `engine.js` (core adapters),
+  `runtime.js` (Herdr file and process bindings), `ui.js` (button, chip, menu, dropdown face).
+- `packages/core/src/` uses an injected runtime for host operations. Run `npm run sync`
+  after editing the core and `node scripts/sync-core.mjs --check` to verify the mod copy.
   `hash.js` (a 53-bit string hash; no host crypto needed), `hunks.js` (unified diff → files
   and hunks; hunk id `scope:path:hash8(function name after @@ + lines)`, without the line
   numbers so a hunk that only moved keeps its id; `-2`, `-3` for identical hunks in a file), `generated.js` (lockfiles, `.min.js`, `.map`, `.generated.`, `__snapshots__` …, by
@@ -467,10 +468,10 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   untracked file as `diff --no-index /dev/null <file>`, branch `diff $(merge-base base
   HEAD)` plus untracked, commit `diff <first parent or empty tree> <hash>`. Base default:
   `origin/HEAD`, else origin/main, origin/master, main, master, trunk, develop.
-- The job: `~/.herdr/walkthrough/jobs/<place>/` with `system.txt`, `prompt.txt`,
+- The job: `~/.walkthrough/jobs/<place>/` with `system.txt`, `prompt.txt`,
   `schema.json`, `meta.json` (key, model, backend, language, alias → hunk id, deadline) and
   `run.sh`, started with `exec("sh", ["-c", "nohup sh \"$0\" \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 &",
-  run.sh, program, model, seconds])`. The backend (`lib/job.js`; a preference, Claude Code
+  run.sh, program, model, seconds])`. The backend (`packages/core/src/job.js`; a preference, Claude Code
   by default) follows from the model, whose key is unique across backends. For Claude Code
   `run.sh` runs `"$1" -p --output-format json --tools '' --no-session-persistence
   --strict-mcp-config --setting-sources '' --disable-slash-commands --model $2
@@ -498,13 +499,13 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   `git`, `claude` or `pi`, `python3` (opencode's database), `sh`, `env`, `date`, `find`, `head`, `nohup`, `kill`, `mkdir`, `rm`, `ls`, `wc`, `defaults`,
   `stat`, `grep`, `cut`, `tail`.
 - `turnview.js` (the Last turn tab's state, Auto, the recorder and the hook help),
-  `lib/recorder.js` (when a recorded turn starts and ends: a new prompt in a pi, codex or
+  `packages/core/src/recorder.js` (when a recorded turn starts and ends: a new prompt in a pi, codex or
   opencode session of the repository starts one, polled every 3 s while recording is on;
   several prompts seen at once share one turn; it ends once the sessions and the working
   tree have both been still for 60 s, or at the next prompt, interrupted when that came
   within 10 s of the last activity; Claude Code's sessions are left to its hooks; one
   window per repository records, by a lock under `recorders/` renewed on every look and
-  taken over a minute after it lapses), `lib/turns.js` (the
+  taken over a minute after it lapses), `packages/core/src/turns.js` (the
   hook's JSON, `.meta` lines, the folder listing, where each turn ended, the settings
   snippet), `hooks/turn.sh`.
 
@@ -637,8 +638,9 @@ without copying again). It prints nothing and always exits 0.
   same-size edit is missed.
 - Last turn's `on-stop` (written when the agent stops, with no walkthrough open, by
   `node bin/prewarm.mjs`) is planned and not built: the engine calls `herdr` directly.
-- Claude Code is the only model runner; Codex (`codex exec` with a JSON schema) is planned
-  and not built.
+- Claude Code and pi run generation jobs. Codex turn capture uses session recording.
+  Codex CLI 0.179.0 marks `plugin_hooks` as removed. Verify hook support, job isolation
+  and cost reporting before enabling automatic generation with Codex.
 
 ## Done when
 
@@ -649,7 +651,7 @@ without copying again). It prints nothing and always exits 0.
   steps, each step's code under it, and "$0.00x" under the contents; the lockfile is under
   Not covered as "Generated file, not sent to the model."
 - `herdr-app do overlay.close` during a generation, wait, reopen: the walkthrough is there
-  and `~/.herdr/walkthrough/jobs/` is empty.
+  and `~/.walkthrough/jobs/` is empty.
 - Editing a file a step covers marks that step Outdated and shows the stale banner within
   a few seconds; the edit appears under Not covered; Regenerate brings a fresh walkthrough.
 - Branch on a feature branch defaults to `main` and includes its commits, its uncommitted

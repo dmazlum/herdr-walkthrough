@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LANGUAGES } from '../mods/walkthrough/lib/languages.js';
-import { contractStrings, CONTRACT_TRANSLATIONS } from '../mods/walkthrough/lib/contract-language.js';
-import { contractMarkdown, toMarkdown } from '../mods/walkthrough/lib/export.js';
-import { reportPages, blueprintFileTargets } from '../mods/walkthrough/lib/navigation.js';
-import { buildPrompt } from '../mods/walkthrough/lib/prompt.js';
+import { LANGUAGES } from '../packages/core/src/languages.js';
+import { contractStrings, CONTRACT_TRANSLATIONS } from '../packages/core/src/contract-language.js';
+import { contractMarkdown, toMarkdown } from '../packages/core/src/export.js';
+import { reportPages, blueprintFileTargets } from '../packages/core/src/navigation.js';
+import { buildPrompt } from '../packages/core/src/prompt.js';
 const page = { kind: 'database', title: 'Order status', summary: 'Source-backed summary.', compatibility: 'mixed', impact: 'Consumer impact.',
   changes: [{ name: 'orders.status', operation: 'added', before: '', after: "status text DEFAULT 'pending'", detail: 'Change detail.', hunkIds: ['id1'] }], rollout: [], paths: ['schema.sql'] };
 const walkthrough = { title: 'Orders', parts: [], contracts: [page] }, view = { steps: [], parts: [], uncovered: [] };

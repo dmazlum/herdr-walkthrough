@@ -222,11 +222,15 @@ it as interrupted. Auto writes up a recorded turn once it ends.
 
 [`hooks/turn.sh`](mods/walkthrough/hooks/turn.sh) needs only `sh` and `git`. It runs
 `git add -A && git write-tree` against an index and an object folder of its own under
-`~/.herdr/walkthrough/turns/`, so your repository's index, refs and objects are never
+`~/.walkthrough/turns/`, so your repository's index, refs and objects are never
 written, not even their modification times. New files over 1 MB are left out, as
 everywhere else, and listed under Not covered. It prints nothing, and any failure is a
 silent exit 0: it never holds an agent up. In a 6,000-file repository a snapshot takes
 about a second.
+
+Set `WALKTHROUGH_HOME` to the same folder for the hook and the Herdr mod. Each resolves it
+on its own, and if only one sees it, the turns the hook records are not the ones the mod
+reads (the default is `~/.walkthrough`).
 
 Inside Herdr each turn records its terminal (`HC_TERMINAL_ID`), so the tab shows the turn
 of the agent you opened it over, and a pane knows which turns are its tab's.
@@ -255,7 +259,7 @@ anywhere until you press **Post** and confirm.
   walkthrough of half a diff would read just as confidently as one of the whole.
 
 <details>
-<summary>What's stored, in <code>~/.herdr/walkthrough/</code></summary>
+<summary>What's stored, in <code>~/.walkthrough/</code></summary>
 
 | Path | What |
 | --- | --- |
@@ -303,7 +307,7 @@ you the prompt to hand your agent:
 folder in place (adding the mod again isn't enough: an agent never overwrites a mod and
 would add a second copy under a new name) and merges `keys.json` again if the release
 changed it. **Later** hides that release until the next one; **Stop checking** turns the
-check off for good, as does `CHECK = false` in `mods/walkthrough/lib/update.js` (an update
+check off for good, as does `CHECK = false` in `packages/core/src/update.js` (vendored in `mods/walkthrough/vendor/core/update.js`; an update
 puts it back).
 
 Your version is `"version"` in `~/.config/herdr-app/mods/walkthrough/mod.json`. You can

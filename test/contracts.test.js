@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeContracts } from '../mods/walkthrough/lib/contracts.js';
-import { normalize, SCHEMA, overlay } from '../mods/walkthrough/lib/walkthrough.js';
-import { reportPages } from '../mods/walkthrough/lib/navigation.js';
-import { toMarkdown, contractMarkdown } from '../mods/walkthrough/lib/export.js';
-import { buildPrompt } from '../mods/walkthrough/lib/prompt.js';
+import { normalizeContracts } from '../packages/core/src/contracts.js';
+import { normalize, SCHEMA, overlay } from '../packages/core/src/walkthrough.js';
+import { reportPages } from '../packages/core/src/navigation.js';
+import { toMarkdown, contractMarkdown } from '../packages/core/src/export.js';
+import { buildPrompt } from '../packages/core/src/prompt.js';
 import { files, ids, contractFixtures } from './fixtures/contracts.js';
 const clone = () => structuredClone(contractFixtures);
 const norm = (raw) => normalizeContracts(raw, ids, files);

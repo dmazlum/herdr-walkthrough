@@ -1,32 +1,32 @@
-import { contractStrings } from "./lib/contract-language.js";
-import { contractChangeEvidence, contractChangeTargets } from "./lib/contract-evidence.js";
+import { contractStrings } from "./vendor/core/contract-language.js";
+import { contractChangeEvidence, contractChangeTargets } from "./vendor/core/contract-evidence.js";
 import { contractPage } from "./contracts-view.js";
-import { reportPages, blueprintFileTargets } from "./lib/navigation.js";
+import { reportPages, blueprintFileTargets } from "./vendor/core/navigation.js";
 // The walkthrough: a change read in the order it makes sense, one step at a
 // time, with the code each step talks about under it.
 
-import { mermaidWithConnections } from "./lib/diagram.js";
+import { mermaidWithConnections } from "./vendor/core/diagram.js";
 import { blueprintView } from "./blueprint-view.js";
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, VirtualListScrollHandle, TextView } from "gpui-base";
 import { spaces, panes, focused, agents, theme, props, closeOverlay, hc, exec, nextCommand, settings, shared, setShared, watchFolder, notify } from "herdr";
 import * as herdr from "herdr";
-import { updater, VERSION, PROMPT, RELEASES } from "./lib/update.js";
-import { SCOPES, repoAt, currentHead, repositoryStamp, defaultBase, baseChoices, recentCommits, pullRequests, sourceKey, commitMessage, taskSince } from "./lib/sources.js";
-import { overlay, fileTotals, overlayAsks, asksOf } from "./lib/walkthrough.js";
-import { TASK_MODES, taskChoice, resolveTask, taskKey, taskCacheKey, clip, MAX_TASK_CHARS } from "./lib/task.js";
-import { numberLines, hunkLabel, numberDigits } from "./lib/hunks.js";
-import { tokenize } from "./lib/highlight.js";
-import { LANGUAGES, languageOf, fromLocale } from "./lib/languages.js";
-import { BACKENDS, DEFAULT_BACKEND, backendOf, modelsOf, modelFor, modelOf } from "./lib/job.js";
-import { estimateTokens, codeKey, placeKey, MAX_PROMPT_CHARS } from "./lib/cache.js";
-import { formatComments, addComment, sameSpot } from "./lib/comments.js";
-import { toMarkdown, recapMarkdown } from "./lib/export.js";
-import { recapStrings } from "./lib/recap-language.js";
-import { readKey, hunkRead, isRead, markStep, unmarkStep, mergeRead, changedSince } from "./lib/read.js";
-import { readDiff, readPreferences, matters, keyFor, findShown, preparePrompt, fits, promptChars, jobOf, startJob, alive, finished, cancelJob, finishJob, copyText, postComment, backendVersion, systemLocale, ensureDirs, loadRead, saveRead, transcriptMessages } from "./engine.js";
+import { updater, VERSION, PROMPT, RELEASES } from "./vendor/core/update.js";
+import { SCOPES, repoAt, currentHead, repositoryStamp, defaultBase, baseChoices, recentCommits, pullRequests, sourceKey, commitMessage, taskSince } from "./vendor/core/sources.js";
+import { overlay, fileTotals, overlayAsks, asksOf } from "./vendor/core/walkthrough.js";
+import { TASK_MODES, taskChoice, resolveTask, taskKey, taskCacheKey, clip, MAX_TASK_CHARS } from "./vendor/core/task.js";
+import { numberLines, hunkLabel, numberDigits } from "./vendor/core/hunks.js";
+import { tokenize } from "./vendor/core/highlight.js";
+import { LANGUAGES, languageOf, fromLocale } from "./vendor/core/languages.js";
+import { BACKENDS, DEFAULT_BACKEND, backendOf, modelsOf, modelFor, modelOf } from "./vendor/core/job.js";
+import { estimateTokens, codeKey, placeKey, MAX_PROMPT_CHARS } from "./vendor/core/cache.js";
+import { formatComments, addComment, sameSpot } from "./vendor/core/comments.js";
+import { toMarkdown, recapMarkdown } from "./vendor/core/export.js";
+import { recapStrings } from "./vendor/core/recap-language.js";
+import { readKey, hunkRead, isRead, markStep, unmarkStep, mergeRead, changedSince } from "./vendor/core/read.js";
+import { readDiff, readPreferences, matters, keyFor, findShown, preparePrompt, fits, promptChars, jobOf, startJob, alive, finished, cancelJob, finishJob, copyText, postComment, backendVersion, systemLocale, ensureDirs, loadRead, saveRead, transcriptMessages, loadComments, createComment, editComment, deleteComment } from "./engine.js";
 import { button, chip, menu, picker, logo, kbd, tag, eyebrow, upper, meter, callout, pageFrame, PAGE_PADDING, formatElapsed, formatTokens } from "./ui.js";
-import { turnSource, isOpen, firstLine } from "./lib/turns.js";
+import { turnSource, isOpen, firstLine } from "./vendor/core/turns.js";
 import { AUTO, DEFAULT_AUTO, autoOf, startTurns, loadTurns, turnLabel, turnItems, chooseTurn, turnTick, autoGenerate, announce, hookHelp, startRecorder, stopRecorder } from "./turnview.js";
 
 const PREFS = "walkthrough.prefs";
@@ -75,6 +75,9 @@ const checking = () => {
   try { return typeof herdr.checking === "function" && herdr.checking() === true; }
   catch { return false; }
 };
+
+/** Run an async click/submit handler through cx.spawn when the host provides it. */
+const runAsync = (cx, fn) => (typeof cx?.spawn === "function" ? cx.spawn(fn) : fn(cx));
 
 /** Each kind of note in its own colour: a decision is not a warning. */
 const noteColor = (t, kind) => ({ choice: t.accent, upkeep: t.ansi6 ?? t.accent, gap: t.ansi3, divergence: t.ansi5 ?? t.ansi3, untested: t.blocked }[kind] ?? t.muted);
@@ -174,7 +177,10 @@ export class Walkthrough {
     this.typing = false; // false, or the input typed in: "comment" or "task"
     this.input.on("focus", (_e, cx) => { this.typing = "comment"; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
-    this.input.on("submit", (_e, cx) => { this.saveComment(); cx.notify(); });
+    this.input.on("submit", (_e, cx) => runAsync(cx, async (cx) => {
+      try { await this.saveComment(); } catch (e) { this.flash(`Couldn't save the comment: ${String(e?.message ?? e)}`); }
+      cx.notify();
+    }));
     this.taskText = TextareaState.new({ placeholder: "What should this change do? One request per line works best.", rows: 4 });
     this.taskText.set_auto_grow(3, 10);
     this.taskText.on("focus", (_e, cx) => { this.typing = "task"; cx.notify(); });
@@ -320,13 +326,15 @@ export class Walkthrough {
       repo.branch = detached ? null : head;
       const source = this.source();
       if (!source) {
-        this.diff = null; this.shown = null; this.view = null; this.task = null; this.taskView = null;
+        this.diff = null; this.shown = null; this.view = null; this.task = null; this.taskView = null; this.comments = [];
         if (jobSeq === this.jobSeq) this.job = null;
       } else {
         // The task is read beside the diff, not after it: a save re-reads both.
         const [diff, preferences, task] = await Promise.all([readDiff(repo, source), readPreferences(), this.taskFor(source)]);
         const key = keyFor(repo, diff, this.model, this.language, preferences, task);
         const [shown, job, read] = await Promise.all([findShown(repo, diff, key), jobOf(repo, diff.sk), loadRead(repo.top)]);
+        if (seq !== this.seq) return;
+        const comments = shown?.entry?.id ? await loadComments(shown.entry.id) : [];
         if (seq !== this.seq) return;
         // Another window on this repository may have marked hunks; marks made here and not yet written stay.
         this.read = mergeRead(read, this.read, this.readChanged);
@@ -340,6 +348,7 @@ export class Walkthrough {
         this.diff = diff;
         this.cacheKey = key;
         this.shown = shown;
+        this.comments = comments;
         // A job this view started or ended while reading is newer than what the read found.
         if (jobSeq === this.jobSeq && !this.starting) this.job = job;
         // With nothing changed there is nothing to walk through: the last walkthrough shown here isn't offered (nor its footer, nor Copy).
@@ -822,15 +831,34 @@ export class Walkthrough {
     return { sk: this.diff?.sk, scope: file.scope, path: file.path, line: number, kind: side };
   }
 
+  /** The code line a stored comment points at, for the message sent to an agent. */
+  codeAt(comment) {
+    for (const file of this.diff?.files ?? []) {
+      if (file.path !== comment.path || file.scope !== comment.scope) continue;
+      for (const hunk of file.hunks ?? []) {
+        for (const line of numberLines(hunk)) {
+          if (line.number === comment.line && (line.kind === "-" ? "-" : "+") === comment.kind) return line.text;
+        }
+      }
+    }
+    return "";
+  }
+
   agent() {
     const list = this.agentChoices();
     return list.find((a) => a.address === this.agentTo) ?? list[0] ?? null;
   }
 
-  saveComment() {
+  async saveComment() {
     const text = this.input.value().trim();
     if (!this.target || !text) return;
-    this.comments = addComment(this.comments, { ...this.target, text });
+    const docId = this.shown?.entry?.id;
+    if (!docId) return;
+    const target = this.target;
+    const existing = this.comments.find((c) => sameSpot(c, target));
+    let saved = existing ? await editComment(docId, existing.id, text) : null;
+    if (!saved) saved = await createComment(docId, { ...target, text });
+    this.comments = addComment(this.comments, saved);
     this.input.set_value("");
     this.target = null;
     this.handle.focus();
@@ -841,10 +869,29 @@ export class Walkthrough {
     const mine = this.ownComments();
     if (!agent || !mine.length) return;
     const mixed = new Set(this.diff?.files.map((f) => f.scope)).size > 1;
-    const r = await hc(["send", agent.address, formatComments(mine, this.diff?.what ?? "a change", { mixed })]).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
+    const message = mine.map((c) => ({ ...c, code: typeof c.code === "string" ? c.code : this.codeAt(c) }));
+    const r = await hc(["send", agent.address, formatComments(message, this.diff?.what ?? "a change", { mixed })]).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
     if (r.code === 0) {
-      this.flash(`Sent ${mine.length} comment${mine.length === 1 ? "" : "s"} to ${agent.program?.name ?? agent.address}.`);
-      this.comments = this.comments.filter((c) => !mine.includes(c));
+      const docId = this.shown?.entry?.id;
+      const failed = [];
+      if (docId) {
+        for (const c of mine) {
+          if (!c.id) continue;
+          try {
+            await deleteComment(docId, c.id);
+          } catch (e) {
+            failed.push({ comment: c, error: e });
+          }
+        }
+      }
+      const retained = new Set(failed.map(({ comment }) => comment));
+      this.comments = this.comments.filter((c) => !mine.includes(c) || retained.has(c));
+      if (failed.length) {
+        const reason = String(failed[0].error?.message ?? failed[0].error ?? "unknown error");
+        this.flash(`Couldn't remove ${failed.length} sent comment${failed.length === 1 ? "" : "s"} from disk: ${reason}. They are still listed here.`);
+      } else {
+        this.flash(`Sent ${mine.length} comment${mine.length === 1 ? "" : "s"} to ${agent.program?.name ?? agent.address}.`);
+      }
     } else {
       this.flash(`Couldn't send: ${(r.stderr || r.stdout || "hc send failed").trim()}`);
     }
@@ -1178,7 +1225,13 @@ export class Walkthrough {
             .on_click((_e, cx) => { this.go(this.pageIndex("tail")); cx.notify(); })
             .child(a.steps.length ? `and ${a.tail} hunk${a.tail === 1 ? "" : "s"} under Not covered` : `${a.tail} hunk${a.tail === 1 ? "" : "s"} under Not covered`)))
           .when(a.outdated, (el) => el.child(chip(t, "Outdated", t.blocked, t.blocked + "14").tooltip("Code this request was tied to has changed or is gone")))));
-    const text = task?.text ?? "";
+    // Stored v1 documents keep task metadata only: show the current task's text
+    // when its key matches, and keep the legacy entry fixture (no key) readable.
+    const currentTask = this.task;
+    const matchingTask = Boolean(task?.key && currentTask && task.key === taskKey(currentTask));
+    const text = matchingTask ? (currentTask.text ?? "") : (task?.key ? "" : (task?.text ?? ""));
+    const context = matchingTask ? (currentTask.context ?? "") : (task?.key ? "" : (task?.context ?? ""));
+    const storedKey = task?.key ?? (task ? taskKey(task) : "");
     return pageFrame(`task-${e.generatedAt}`)
       .child(h_flex().gap(8).items_center()
         .child(eyebrow(t, `Task${task?.label ? `  ·  ${task.label}` : ""}`).flex_1())
@@ -1186,11 +1239,11 @@ export class Walkthrough {
       .child(div().text_size(22).line_height(1.3).font_semibold().child("What the task asks for"))
       .child(div().max_w(820).text_size(12.5).line_height(1.5).text_color(t.muted).child("Each request in the task, and the steps that carry it out. It says where a request shows up in this diff, not whether it is done well; a request not in this diff may be done elsewhere."))
       // A walkthrough of the prompts stays shown as more are sent; it says so rather than going stale.
-      .when(task?.from === "prompts" && this.task?.from === "prompts" && taskKey(task) !== taskKey(this.task), (el) => el.child(
+      .when(task?.from === "prompts" && this.task?.from === "prompts" && storedKey !== taskKey(this.task), (el) => el.child(
         div().max_w(820).text_size(12).text_color(t.dim).child(`Matched against the prompts as they were when it was written; ${this.task.label.replace(/ since .*$/, "")} now. Regenerate to match against them too.`)))
       .when(this.showTaskText && Boolean(text), (el) => el.child(v_flex().w_full().max_w(820).p(10).gap(2).rounded(8).border_1().border_color(t.border).bg(t.raised).text_size(12).text_color(t.muted)
         .children(text.split("\n").slice(0, 200).map((l) => div().child(l || " ")))
-        .when(Boolean(task?.context), (c) => c.child(div().pt(8).text_size(11).text_color(t.dim).child("Earlier prompts of the same session were given to make it clear.")))))
+        .when(Boolean(context), (c) => c.child(div().pt(8).text_size(11).text_color(t.dim).child("Earlier prompts of the same session were given to make it clear.")))))
       .when(!tv.asks.length, (el) => el.child(this.notice(t, t.muted, "The task names nothing concrete to match against the change: no request in it would show up as a change to files.")))
       .when(tv.asks.length > 0, (el) => el.child(v_flex().w_full().gap(8).children(tv.asks.map(row))))
       .when(tv.outside.length > 0, (el) => el
@@ -1598,16 +1651,29 @@ export class Walkthrough {
   }
 
   commentRow(t, c) {
+    const key = c.id ?? `${c.scope}:${c.path}-${c.kind}${c.line}`;
     return h_flex().px(10).py(5).gap(8).items_start().bg(t.popover).border_y(1).border_color(t.border)
       .child(div().w(62).flex_none().text_right().text_size(11).text_color(t.accent).child("comment"))
       .child(div().flex_1().text_size(12).child(c.text))
-      .child(button(t, `rm-${c.scope}:${c.path}-${c.kind}${c.line}`, "✕", (_e, cx) => { this.comments = this.comments.filter((x) => x !== c); cx.notify(); }, { kind: "ghost", small: true }));
+      .child(button(t, `rm-${key}`, "✕", (_e, cx) => runAsync(cx, async (cx) => {
+        try {
+          const docId = this.shown?.entry?.id;
+          if (docId && c.id) await deleteComment(docId, c.id);
+          this.comments = this.comments.filter((x) => x !== c && !(c.id && x.id === c.id));
+        } catch (e) {
+          this.flash(`Couldn't remove the comment: ${String(e?.message ?? e)}`);
+        }
+        cx.notify();
+      }), { kind: "ghost", small: true }));
   }
 
   commentBox(t) {
     return h_flex().px(10).py(6).gap(8).items_center().bg(t.popover).border_y(1).border_color(t.accent)
       .child(div().flex_1().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.input).w_full()))
-      .child(button(t, "comment-save", "Add", (_e, cx) => { this.saveComment(); cx.notify(); }, { kind: "solid", small: true }))
+      .child(button(t, "comment-save", "Add", (_e, cx) => runAsync(cx, async (cx) => {
+        try { await this.saveComment(); } catch (e) { this.flash(`Couldn't save the comment: ${String(e?.message ?? e)}`); }
+        cx.notify();
+      }), { kind: "solid", small: true }))
       .child(button(t, "comment-cancel", "Cancel", (_e, cx) => { this.target = null; this.handle.focus(); cx.notify(); }, { kind: "ghost", small: true }));
   }
 

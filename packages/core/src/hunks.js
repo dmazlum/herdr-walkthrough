@@ -158,10 +158,19 @@ export function indexHunks(files) {
   return index;
 }
 
-/** Each diff line numbered for drawing: old number for removed lines, new for the rest. */
+/**
+ * Each diff line numbered for drawing: old number for removed lines, new for the rest.
+ * Accepts raw `parseDiff` string lines or already-numbered snapshot line objects and
+ * always returns fresh `{ kind, number?, text }` objects.
+ */
 export function numberLines(hunk) {
   let old = hunk.oldStart, next = hunk.newStart;
-  return hunk.lines.map((line) => {
+  return (hunk.lines ?? []).map((line) => {
+    if (line && typeof line === "object") {
+      return typeof line.number === "number"
+        ? { kind: line.kind, number: line.number, text: line.text }
+        : { kind: line.kind, text: line.text };
+    }
     const kind = line[0];
     if (kind === "+") return { kind, number: next++, text: line.slice(1) };
     if (kind === "-") return { kind, number: old++, text: line.slice(1) };

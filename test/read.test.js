@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readKey, pathOf, hunkRead, stepRead, isRead, markStep, unmarkStep, prune, mergeRead, changedSince } from "../mods/walkthrough/lib/read.js";
-import { parseDiff } from "../mods/walkthrough/lib/hunks.js";
+import { readKey, pathOf, hunkRead, stepRead, isRead, markStep, unmarkStep, prune, mergeRead, changedSince } from "../packages/core/src/read.js";
+import { parseDiff } from "../packages/core/src/hunks.js";
 
 const PATCH = `diff --git a/src/a.js b/src/a.js
 --- a/src/a.js

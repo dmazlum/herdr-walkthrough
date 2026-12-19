@@ -1,16 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hash, shortHash, longHash } from "../mods/walkthrough/lib/hash.js";
-import { parseDiff, headerPath, unquote, numberLines, indexHunks, hunkLabel, numberDigits } from "../mods/walkthrough/lib/hunks.js";
-import { isGenerated } from "../mods/walkthrough/lib/generated.js";
-import { buildDigest } from "../mods/walkthrough/lib/digest.js";
-import { buildPrompt, sizing } from "../mods/walkthrough/lib/prompt.js";
-import { normalize, parseJson, overlay, fileTotals, LIMITS, SCHEMA } from "../mods/walkthrough/lib/walkthrough.js";
-import { fromLocale, languageOf } from "../mods/walkthrough/lib/languages.js";
-import { cacheKey, codeKey, deadline, placeKey } from "../mods/walkthrough/lib/cache.js";
-import { worthReading } from "../mods/walkthrough/lib/sources.js";
-import { readOutcome, jobScript, isRunCommand, backendOf, modelsOf, modelOf, modelFor, MODELS, AUTO_MODEL, DEFAULT_BACKEND } from "../mods/walkthrough/lib/job.js";
-import { formatComments, addComment, sameSpot } from "../mods/walkthrough/lib/comments.js";
+import { hash, shortHash, longHash } from "../packages/core/src/hash.js";
+import { parseDiff, headerPath, unquote, numberLines, indexHunks, hunkLabel, numberDigits } from "../packages/core/src/hunks.js";
+import { isGenerated } from "../packages/core/src/generated.js";
+import { buildDigest } from "../packages/core/src/digest.js";
+import { buildPrompt, sizing } from "../packages/core/src/prompt.js";
+import { normalize, parseJson, overlay, fileTotals, LIMITS, SCHEMA } from "../packages/core/src/walkthrough.js";
+import { fromLocale, languageOf } from "../packages/core/src/languages.js";
+import { cacheKey, codeKey, deadline, placeKey } from "../packages/core/src/cache.js";
+import { worthReading } from "../packages/core/src/sources.js";
+import { readOutcome, jobScript, isRunCommand, backendOf, modelsOf, modelOf, modelFor, MODELS, AUTO_MODEL, DEFAULT_BACKEND } from "../packages/core/src/job.js";
+import { formatComments, addComment, sameSpot } from "../packages/core/src/comments.js";
 
 const PATCH = `diff --git a/src/a.js b/src/a.js
 index 1..2 100644

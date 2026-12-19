@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeGroups } from '../mods/walkthrough/lib/groups.js';
-import { parseMermaid, layoutDiagram, mermaidWithConnections, canonicalMermaid } from '../mods/walkthrough/lib/diagram.js';
-import { normalize, SCHEMA, PROMPT_VERSION } from '../mods/walkthrough/lib/walkthrough.js';
-import { recapMarkdown } from '../mods/walkthrough/lib/export.js';
-import { buildPrompt } from '../mods/walkthrough/lib/prompt.js';
+import { normalizeGroups } from '../packages/core/src/groups.js';
+import { parseMermaid, layoutDiagram, mermaidWithConnections, canonicalMermaid } from '../packages/core/src/diagram.js';
+import { normalize, SCHEMA, PROMPT_VERSION } from '../packages/core/src/walkthrough.js';
+import { recapMarkdown } from '../packages/core/src/export.js';
+import { buildPrompt } from '../packages/core/src/prompt.js';
 const source = 'flowchart TB\nA["Panel"]\nB["Engine"]\nC["Cache"]\nD["External context"]\nA --> B\nB --> C\nB --> D';
 const files = [{ path: 'app.js', status: 'modified', aliases: ['h1', 'h2'] }, { path: 'cache.js', status: 'added', aliases: ['h3'] }];
 const aliases = { h1: 'id1', h2: 'id2', h3: 'id3' };

@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeComponents, componentEvidence } from '../mods/walkthrough/lib/blueprint.js';
-import { buildDigest } from '../mods/walkthrough/lib/digest.js';
-import { normalize, PROMPT_VERSION, SCHEMA } from '../mods/walkthrough/lib/walkthrough.js';
-import { recapMarkdown } from '../mods/walkthrough/lib/export.js';
-import { buildPrompt } from '../mods/walkthrough/lib/prompt.js';
+import { normalizeComponents, componentEvidence } from '../packages/core/src/blueprint.js';
+import { buildDigest } from '../packages/core/src/digest.js';
+import { normalize, PROMPT_VERSION, SCHEMA } from '../packages/core/src/walkthrough.js';
+import { recapMarkdown } from '../packages/core/src/export.js';
+import { buildPrompt } from '../packages/core/src/prompt.js';
 
 const mermaid = 'flowchart TB\nA["Existing module"]\nB["New module"]\nC["External context"]\nA --> B\nC --> A';
 const files = [{ path: 'src/a.js', status: 'modified', aliases: ['h1'] }, { path: 'src/b.js', status: 'added', aliases: ['h2'] }];

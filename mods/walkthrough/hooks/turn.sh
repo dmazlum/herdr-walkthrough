@@ -5,7 +5,7 @@
 #   UserPromptSubmit:  sh .../turn.sh start    the working tree before the turn
 #   Stop:              sh .../turn.sh stop     the working tree after it
 #
-# ~/.herdr/walkthrough/turns/<repo key>/<seconds>-<pid>/
+# ~/.walkthrough/turns/<repo key>/<seconds>-<pid>/ (or $WALKTHROUGH_HOME/turns)
 #   start.json, end.json   the hook's input, as Claude Code sent it
 #   start.meta, end.meta   tree=<snapshot>, when, session, terminal (written last)
 #   start.big, end.big     the new files over 1 MB each snapshot left out, one per line
@@ -28,7 +28,8 @@
 KEEP=20
 MAX_BYTES=1048576
 
-base="${HOME}/.herdr/walkthrough/turns"
+# The mod resolves WALKTHROUGH_HOME on its own: set it the same for both, or turns are recorded where the mod does not read.
+base="${WALKTHROUGH_HOME:-${HOME}/.walkthrough}/turns"
 
 # A field of the hook's one-line JSON, when it is a plain string (no escapes).
 field() {
@@ -97,8 +98,14 @@ main() {
     # A background task's notification comes as a prompt too; it starts no turn. Mid-turn, the
     # turn goes on; after it, the next Stop ends the session's last turn again, with this work in it.
     grep -q '"prompt"[[:space:]]*:[[:space:]]*"<task-notification>' "$input" && return 0
-    turn="$repo/$now-$(printf '%06d' $$)"
-    mkdir -p "$turn/objects" || return 0
+    suffix=$$
+    while :; do
+      turn="$repo/$now-$(printf '%06d' "$suffix")"
+      mkdir "$turn" 2>/dev/null && break
+      [ -d "$turn" ] || return 0
+      suffix=$((suffix + 1))
+    done
+    mkdir "$turn/objects" || return 0
     mv "$input" "$turn/start.json"
     # An ended turn's index, or one of this session's earlier turns', is dead weight; another session's running turn still needs its own.
     for old in $(turns); do
@@ -138,5 +145,5 @@ ended=$now
 }
 
 main "$@" >/dev/null 2>&1
-rm -f "${HOME}/.herdr/walkthrough/turns/input.$$" 2>/dev/null
+rm -f "$base/input.$$" 2>/dev/null
 exit 0

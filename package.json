@@ -6,6 +6,7 @@
   "description": "A Herdr mod: read a diff in the order it makes sense, explained step by step by a model, through Claude Code or pi.",
   "license": "MIT",
   "scripts": {
+    "sync": "node scripts/sync-core.mjs",
     "test": "node --test test/*.test.js"
   }
 }

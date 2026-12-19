@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalize, overlay, SCHEMA } from "../mods/walkthrough/lib/walkthrough.js";
-import { parseMermaid as validateMermaid } from "../mods/walkthrough/lib/diagram.js";
-import { buildPrompt } from "../mods/walkthrough/lib/prompt.js";
-import { recapMarkdown, toMarkdown } from "../mods/walkthrough/lib/export.js";
+import { normalize, overlay, SCHEMA } from "../packages/core/src/walkthrough.js";
+import { parseMermaid as validateMermaid } from "../packages/core/src/diagram.js";
+import { buildPrompt } from "../packages/core/src/prompt.js";
+import { recapMarkdown, toMarkdown } from "../packages/core/src/export.js";
 
 const files = [{ path: "src/a.js", aliases: ["h1"] }, { path: "test/a.js", aliases: ["h2"] }, { path: "lock.json", aliases: [] }];
 const recap = () => ({

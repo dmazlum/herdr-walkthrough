@@ -8,10 +8,11 @@ import { test } from "node:test";
 const root = new URL("../", import.meta.url);
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
 
-test("mod.json and the update check carry the package version", async () => {
+test("mod.json, core and the update check carry the package version", async () => {
   const { version } = read("package.json");
   assert.match(version, /^\d+\.\d+\.\d+$/);
   assert.equal(read("mods/walkthrough/mod.json").version, version);
-  const { VERSION } = await import(new URL("mods/walkthrough/lib/update.js", root));
+  assert.equal(read("packages/core/package.json").version, version);
+  const { VERSION } = await import(new URL("packages/core/src/update.js", root));
   assert.equal(VERSION, version);
 });

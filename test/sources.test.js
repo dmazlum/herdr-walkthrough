@@ -6,9 +6,9 @@ import { execFile } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { repoAt, currentHead, repositoryStamp, loadSections, defaultBase, baseChoices, recentCommits, sourceKey, describe, MAX_UNTRACKED_BYTES, pullRequests, ghError, turnsKey } from "../mods/walkthrough/lib/sources.js";
-import { buildDigest } from "../mods/walkthrough/lib/digest.js";
-import { jobScript, readOutcome } from "../mods/walkthrough/lib/job.js";
+import { repoAt, currentHead, repositoryStamp, loadSections, defaultBase, baseChoices, recentCommits, sourceKey, describe, MAX_UNTRACKED_BYTES, pullRequests, ghError, turnsKey } from "../packages/core/src/sources.js";
+import { buildDigest } from "../packages/core/src/digest.js";
+import { jobScript, readOutcome } from "../packages/core/src/job.js";
 import { chmodSync, readFileSync, existsSync, utimesSync } from "node:fs";
 
 const exec = (cmd, args, { cwd } = {}) => new Promise((resolve) => execFile(cmd, args, { cwd, maxBuffer: 1 << 26 },
@@ -308,7 +308,7 @@ test("open pull requests, newest update first, the current branch's marked", asy
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
-import { parseListing, resolveEnds, turnSource, LISTING } from "../mods/walkthrough/lib/turns.js";
+import { parseListing, resolveEnds, turnSource, LISTING } from "../packages/core/src/turns.js";
 
 const TURN_SH = new URL("../mods/walkthrough/hooks/turn.sh", import.meta.url).pathname;
 
@@ -345,7 +345,7 @@ test("a turn: the hooks snapshot before and after, and the turn reads as exactly
   writeFileSync(join(repo, "huge.log"), "x".repeat(MAX_UNTRACKED_BYTES + 10));
   mkdirSync(join(repo, "sub"));
   const listed = () => {
-    const base = join(home, ".herdr/walkthrough/turns");
+    const base = join(home, ".walkthrough/turns");
     const folder = join(base, readdirSync(base).find((n) => !n.startsWith("input.")));
     return resolveEnds(parseListing(spawnSync("sh", ["-c", LISTING, folder], { encoding: "utf8" }).stdout, folder));
   };
@@ -387,7 +387,7 @@ async function turnRepo({ init = [], config = [] } = {}) {
   await sh(repo, "add", "-A");
   await sh(repo, "commit", "-qm", "first");
   const hook = (event) => assert.equal(spawnSync("sh", [TURN_SH, event], { input: JSON.stringify({ session_id: "s", cwd: repo, prompt: "p" }), encoding: "utf8", env: { ...process.env, HOME: home } }).status, 0);
-  const base = join(home, ".herdr/walkthrough/turns");
+  const base = join(home, ".walkthrough/turns");
   const turns = () => {
     const folder = join(base, readdirSync(base).find((n) => !n.startsWith("input.")));
     return resolveEnds(parseListing(spawnSync("sh", ["-c", LISTING, folder], { encoding: "utf8" }).stdout, folder));

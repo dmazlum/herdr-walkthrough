@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { newer, updater, REPO, RELEASES } from "../mods/walkthrough/lib/update.js";
+import { newer, updater, REPO, RELEASES } from "../packages/core/src/update.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 

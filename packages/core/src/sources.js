@@ -102,6 +102,16 @@ export function describe(source, repo) {
   }
 }
 
+const TURN_LABEL = "One turn of a coding agent: what changed in the working tree while it answered one prompt.";
+
+/**
+ * The label a stored document keeps for a source. It is describe() without the
+ * free text a turn's prompt would add: the prompt is shown to the model only.
+ */
+export function sourceLabel(source, repo) {
+  return source?.kind === "turn" ? TURN_LABEL : describe(source, repo);
+}
+
 /**
  * New files git doesn't track yet, as patches. `git diff` never shows them,
  * and a walkthrough of local work without its new files would miss most of it.

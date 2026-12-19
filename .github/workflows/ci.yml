@@ -28,8 +28,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-      - name: Mod files parse
-        run: for f in mods/walkthrough/*.js mods/walkthrough/lib/*.js; do node --check "$f" || exit 1; done
+      - name: Mod and core files parse
+        run: for f in packages/core/src/*.js mods/walkthrough/*.js mods/walkthrough/vendor/core/*.js; do node --check "$f" || exit 1; done
       - name: Hook script parses
         run: sh -n mods/walkthrough/hooks/turn.sh
       - name: Mod manifest and keys are JSON

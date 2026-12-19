@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diagramFocus } from '../mods/walkthrough/lib/focus.js';
+import { diagramFocus } from '../packages/core/src/focus.js';
 const graph = {
   nodes: ['A', 'B', 'C', 'D', 'Isolated'].map((id) => ({ id })),
   edges: [{ from: 'A', to: 'B' }, { from: 'B', to: 'C' }, { from: 'C', to: 'A' }, { from: 'B', to: 'D' }, { from: 'A', to: 'A' }],
