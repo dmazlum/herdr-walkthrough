@@ -12,7 +12,14 @@ with the actual diff below each explanation.
 
 [Quick start](#quick-start) · [Models](#models) · [Last turn](#last-turn) · [Shortcuts](#keyboard-shortcuts) · [Releases](https://github.com/dmazlum/herdr-walkthrough/releases)
 
-![Walkthrough in Herdr showing Codex explaining express delivery pricing across shipping.js, checkout.js and their tests](preview.png)
+![Walkthrough for Herdr with an example pricing diff and the seven supported diff sources](preview.png)
+
+<details>
+<summary>See the full step in Herdr</summary>
+
+![Codex explaining express delivery pricing across shipping.js, checkout.js and their tests in the Walkthrough dialog](assets/walkthrough.png)
+
+</details>
 
 ## Features
 
