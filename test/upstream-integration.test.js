@@ -7,6 +7,9 @@ import { normalize, overlay, overlayAsks, schemaFor } from '../packages/core/src
 import { reportPages } from '../packages/core/src/navigation.js';
 import { isRead } from '../packages/core/src/read.js';
 import { VERSION } from '../packages/core/src/update.js';
+import { documentEntry } from '../packages/core/src/format.js';
+import { preparePrompt as corePreparePrompt } from '../packages/core/src/generation.js';
+import { taskKey } from '../packages/core/src/task.js';
 
 const asUrl = (s) => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const bindings = asUrl(`
@@ -33,7 +36,7 @@ export const nextCommand=async()=>{if(host.commands.length)return host.commands.
 export const hc=exec,watchFolder=exec,readTextFile=exec,writeTextFile=exec;
 `);
 const root = new URL('../mods/walkthrough/', import.meta.url), modules = new Map();
-const native = new Set(['view.js','engine.js','turnview.js','ui.js','blueprint-view.js','diagram-view.js','contracts-view.js']);
+const native = new Set(['view.js','engine.js','runtime.js','turnview.js','ui.js','blueprint-view.js','diagram-view.js','contracts-view.js']);
 async function load(name) {
   if (modules.has(name)) return modules.get(name);
   const pending = (async () => {
@@ -183,6 +186,51 @@ test('merged prompt includes task rules and generated-file recap visibility whil
   assert.ok(prompt.system.lastIndexOf('Write all prose in English')>prompt.system.lastIndexOf('Write in Polish.'));
   assert.match(prompt.system,/contract titles/);
 });
+test('engine preparePrompt keeps core prompt bytes and documentEntry supplies the fields the view reads', () => {
+  const diff = {...digest, what:'Synthetic change', generatedPaths:['generated.lock']};
+  const input = {language:'en', preferences:'Write in Polish.', task:{about:'Your task', text:'Require status.'}};
+  const prompt = preparePrompt(diff, input);
+  assert.deepEqual(prompt, corePreparePrompt(diff, input));
+  assert.match(prompt.prompt, /generated.lock/);
+  assert.match(prompt.prompt, /<task>/);
+  assert.match(prompt.system, /Map the task to the change in "asks"/);
+  assert.ok(prompt.system.lastIndexOf('Write all prose in English') > prompt.system.lastIndexOf('Write in Polish.'));
+  const w = panel().shown.entry.walkthrough;
+  const doc = {
+    format:'walkthrough/v1', id:'doc-compat', createdAt:'2026-12-19T12:00:00.000Z',
+    generator:{tool:'herdr', version:'0.11.0', backend:'claude', model:'haiku', language:'en', promptVersion:3},
+    source:{kind:'uncommitted', key:'uncommitted', label:'Synthetic', repoName:'repo', base:null, head:null},
+    task:{from:'own', label:'Your task', short:'Fix', key:'tk'},
+    diff:digest, walkthrough:w, before:['old-hunk'], cost:0.01,
+  };
+  const entry = documentEntry(doc);
+  for (const field of ['key', 'model', 'language', 'generatedAt', 'task', 'before', 'walkthrough']) {
+    assert.ok(field in entry, `${field} present`);
+  }
+  assert.equal(entry.key, 'doc-compat');
+  assert.equal(entry.id, 'doc-compat');
+  assert.equal(entry.model, 'haiku');
+  assert.equal(entry.language, 'en');
+  assert.equal(entry.generatedAt, Date.parse(doc.createdAt));
+  assert.deepEqual(entry.task, {from:'own', label:'Your task', short:'Fix', key:'tk'});
+  assert.deepEqual(entry.before, ['old-hunk']);
+  assert.equal(entry.walkthrough, w);
+});
+
+test('task page shows task text only from the current matching task, keeping legacy fixture compatibility', () => {
+  const p = panel();
+  p.showTaskText = true;
+  assert.match(text(p.taskPage(colors)), /Require status; remove legacy\./);
+  p.shown.entry.task = {from:'own', label:'Your task', short:'short', key:'different', text:'secret old task'};
+  p.task = {from:'own', label:'Your task', short:'short', about:'x', text:'current task text', context:'current context'};
+  assert.doesNotMatch(text(p.taskPage(colors)), /secret old task/);
+  assert.doesNotMatch(text(p.taskPage(colors)), /current task text/);
+  p.shown.entry.task.key = taskKey(p.task);
+  const matching = text(p.taskPage(colors));
+  assert.match(matching, /current task text/);
+  assert.doesNotMatch(matching, /secret old task/);
+});
+
 test('a report opens on Recap while unread, else on its first unread step', () => {
   const p=panel();
   assert.equal(p.openingPage(),0);
@@ -303,16 +351,25 @@ test('failed folder watches poll content and checkout changes without keeping th
 test('a failed turns watch still discovers a new turn when none was open', async () => {
   const p=panel(),tasks=[];
   Object.assign(p,{turns:[],turn:null,turnPinned:false,background:[],turnsRead:0});
-  let list='';
-  host.exec=async(command,args)=>{
-    if(command==='/synthetic/.herdr/walkthrough/turns/'+'a'.repeat(16))throw new Error('Watch limit');
-    return {code:0,stdout:command==='sh'&&args[1].includes('hash-object')?'a'.repeat(40):command==='sh'?list:'',stderr:''};
+  const turnsDir='/synthetic/.walkthrough/turns/'+'a'.repeat(16);
+  let names=[],files={};
+  host.exec=async(command,args=[])=>{
+    if(command===turnsDir)throw new Error('Watch limit');
+    if(command==='sh')return {code:0,stdout:args[1].includes('hash-object')?'a'.repeat(40):'',stderr:''};
+    if(command==='ls')return {code:0,stdout:names.length?`${names.join('\n')}\n`:'',stderr:''};
+    if(command==='cat')return {code:0,stdout:files[args[0].split('/').pop()]??'',stderr:''};
+    return {code:0,stdout:'',stderr:''};
   };
   try {
     await startTurns(p,{spawn:fn=>tasks.push(fn)});
     await tasks[0](cx);assert.equal(p.turnsPolling,true);
     const started=Math.floor(Date.now()/1000);
-    list=`\x1e${started}-12345\n\x1fstart.meta\ntree=${'a'.repeat(40)}\nstarted=${started}\n\x1fstart.json\n{"prompt":"New task"}\n\x1fend.meta\ntree=${'b'.repeat(40)}\nended=${started+1}\n`;
+    names=[`${started}-12345`];
+    files={
+      'start.meta':`tree=${'a'.repeat(40)}\nstarted=${started}\n`,
+      'start.json':'{"prompt":"New task"}',
+      'end.meta':`tree=${'b'.repeat(40)}\nended=${started+1}\n`,
+    };
     p.turnsRead=0;
     await turnTick(p,cx);
     assert.equal(p.turns.length,1);assert.equal(p.turn.prompt,'New task');

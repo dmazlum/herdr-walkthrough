@@ -345,7 +345,7 @@ test("a turn: the hooks snapshot before and after, and the turn reads as exactly
   writeFileSync(join(repo, "huge.log"), "x".repeat(MAX_UNTRACKED_BYTES + 10));
   mkdirSync(join(repo, "sub"));
   const listed = () => {
-    const base = join(home, ".herdr/walkthrough/turns");
+    const base = join(home, ".walkthrough/turns");
     const folder = join(base, readdirSync(base).find((n) => !n.startsWith("input.")));
     return resolveEnds(parseListing(spawnSync("sh", ["-c", LISTING, folder], { encoding: "utf8" }).stdout, folder));
   };
@@ -387,7 +387,7 @@ async function turnRepo({ init = [], config = [] } = {}) {
   await sh(repo, "add", "-A");
   await sh(repo, "commit", "-qm", "first");
   const hook = (event) => assert.equal(spawnSync("sh", [TURN_SH, event], { input: JSON.stringify({ session_id: "s", cwd: repo, prompt: "p" }), encoding: "utf8", env: { ...process.env, HOME: home } }).status, 0);
-  const base = join(home, ".herdr/walkthrough/turns");
+  const base = join(home, ".walkthrough/turns");
   const turns = () => {
     const folder = join(base, readdirSync(base).find((n) => !n.startsWith("input.")));
     return resolveEnds(parseListing(spawnSync("sh", ["-c", LISTING, folder], { encoding: "utf8" }).stdout, folder));

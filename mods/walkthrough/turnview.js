@@ -270,7 +270,7 @@ export function hookHelp(v, t) {
             }), { kind: "solid", small: true }))
             .when(Boolean(v.sent), (e) => e.child(div().text_size(11.5).text_color(v.sent.startsWith("✓") ? t.ansi2 : t.dim).child(v.sent)))))
         .child(step(2, "Add them to ~/.claude/settings.json", small("Next to any hooks you already have. The walkthrough never edits your settings itself.")))
-        .child(step(3, "Send your agent a prompt", small("Turns are recorded from then on. Snapshots go to ~/.herdr/walkthrough/turns/; the newest 20 per repository are kept."))))
+        .child(step(3, "Send your agent a prompt", small("Turns are recorded from then on. Snapshots go to ~/.walkthrough/turns/ (or WALKTHROUGH_HOME/turns); the newest 20 per repository are kept."))))
       .child(div().mt(10).text_size(14).font_semibold().child("Using pi, codex or opencode?"))
       .child(div().text_size(13).line_height(1.5).text_color(t.muted).child("They have no hooks to install. Instead, while this walkthrough is open, it can read their sessions in this repository and take the same snapshots itself: when a prompt appears, and once the agent and the working tree have been still for a minute. Claude Code's sessions are left to the hooks above."))
       .child(h_flex().gap(10).items_center()

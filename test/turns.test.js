@@ -174,7 +174,7 @@ function repository() {
 }
 
 const folderOf = (home) => {
-  const base = join(home, ".herdr/walkthrough/turns");
+  const base = join(home, ".walkthrough/turns");
   return join(base, readdirSync(base).find((n) => !n.startsWith("input.")));
 };
 
@@ -257,6 +257,26 @@ test("a new turn drops the indexes of ended turns and of its session's earlier o
   assert.deepEqual(indexes(), ["a:ended:-", "b:open:-", "b:open:-", "b:open:index"]);
   rmSync(repo, { recursive: true, force: true });
   rmSync(home, { recursive: true, force: true });
+});
+
+test("WALKTHROUGH_HOME moves the turns base, not the legacy or default home paths", () => {
+  const repo = repository(), home = realpathSync(mkdtempSync(join(tmpdir(), "walkthrough-home-")));
+  const data = realpathSync(mkdtempSync(join(tmpdir(), "walkthrough-data-")));
+  const input = (prompt) => JSON.stringify({ session_id: "s", cwd: repo, prompt });
+  assert.equal(hook(home, "start", input("custom base"), { WALKTHROUGH_HOME: data }).status, 0);
+  writeFileSync(join(repo, "a.txt"), "changed\n");
+  assert.equal(hook(home, "stop", input("custom base"), { WALKTHROUGH_HOME: data }).status, 0);
+  const base = join(data, "turns");
+  assert.ok(existsSync(base));
+  const folder = join(base, readdirSync(base).find((n) => !n.startsWith("input.")));
+  const [turn] = parseListing(execFileSync("sh", ["-c", LISTING, folder], { encoding: "utf8" }), folder);
+  assert.equal(turn.prompt, "custom base");
+  assert.ok(turn.endTree);
+  assert.equal(existsSync(join(home, ".herdr/walkthrough/turns")), false);
+  assert.equal(existsSync(join(home, ".walkthrough/turns")), false);
+  rmSync(repo, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true });
+  rmSync(data, { recursive: true, force: true });
 });
 
 test("a background task's notification is no prompt: it starts no turn, and the turn it came during goes on", () => {
