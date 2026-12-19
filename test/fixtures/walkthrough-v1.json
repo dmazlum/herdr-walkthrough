@@ -1,0 +1,210 @@
+{
+  "format": "walkthrough/v1",
+  "id": "walkthrough-v1-example",
+  "createdAt": "2026-12-19T12:00:00.000Z",
+  "generator": {
+    "tool": "walkthrough-cli",
+    "version": "0.11.0",
+    "backend": "claude",
+    "model": "haiku",
+    "language": "en",
+    "promptVersion": 3
+  },
+  "source": {
+    "kind": "uncommitted",
+    "key": "uncommitted",
+    "label": "Uncommitted local changes.",
+    "repoName": "repo",
+    "base": null,
+    "head": null
+  },
+  "task": {
+    "from": "own",
+    "label": "Your task",
+    "short": "Make a return three",
+    "key": "example-task"
+  },
+  "diff": {
+    "files": [
+      {
+        "path": "a.txt",
+        "oldPath": null,
+        "status": "modified",
+        "scope": "working",
+        "binary": false,
+        "generated": false,
+        "hunks": [
+          {
+            "id": "working:a.txt:263e1987",
+            "header": "@@ -1,2 +1,2 @@",
+            "context": "",
+            "oldStart": 1,
+            "oldLines": 2,
+            "newStart": 1,
+            "newLines": 2,
+            "added": 1,
+            "deleted": 1,
+            "lines": [
+              {
+                "kind": " ",
+                "number": 1,
+                "text": "one"
+              },
+              {
+                "kind": "-",
+                "number": 2,
+                "text": "two"
+              },
+              {
+                "kind": "+",
+                "number": 2,
+                "text": "three"
+              }
+            ]
+          },
+          {
+            "id": "working:a.txt:4bd5018d",
+            "header": "@@ -10,2 +10,3 @@",
+            "context": "",
+            "oldStart": 10,
+            "oldLines": 2,
+            "newStart": 10,
+            "newLines": 3,
+            "added": 2,
+            "deleted": 0,
+            "lines": [
+              {
+                "kind": " ",
+                "number": 10,
+                "text": "ten"
+              },
+              {
+                "kind": "+",
+                "number": 11,
+                "text": "eleven"
+              },
+              {
+                "kind": "+",
+                "number": 12,
+                "text": "twelve"
+              },
+              {
+                "kind": " ",
+                "number": 13,
+                "text": ""
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "unread": [
+      {
+        "path": "big.bin",
+        "why": "Not read: larger than 1 MB."
+      }
+    ],
+    "generatedPaths": [],
+    "hunkCount": 2,
+    "fileCount": 1
+  },
+  "walkthrough": {
+    "recap": {
+      "changes": [
+        {
+          "description": "Change a",
+          "motivation": "Make it three and add lines.",
+          "paths": [
+            "a.txt"
+          ]
+        }
+      ],
+      "architecture": {
+        "description": "",
+        "mermaid": ""
+      }
+    },
+    "contracts": [
+      {
+        "kind": "api",
+        "title": "Value changes",
+        "summary": "a.txt returns three.",
+        "compatibility": "breaking",
+        "impact": "Readers expecting two see three.",
+        "changes": [
+          {
+            "name": "value",
+            "operation": "modified",
+            "before": "two",
+            "after": "three",
+            "detail": "Changed the value.",
+            "hunkIds": [
+              "working:a.txt:263e1987"
+            ]
+          }
+        ],
+        "rollout": [
+          "Update readers."
+        ],
+        "paths": [
+          "a.txt"
+        ]
+      }
+    ],
+    "asks": [
+      {
+        "id": "a1",
+        "text": "Make a return three",
+        "coverage": "seen",
+        "hunkIds": [
+          "working:a.txt:263e1987"
+        ]
+      }
+    ],
+    "title": "Change a",
+    "summary": "a.txt now says three and has two more lines.",
+    "parts": [
+      {
+        "title": "Work",
+        "blurb": "",
+        "steps": [
+          {
+            "id": "s1",
+            "title": "Edit a",
+            "weight": "key",
+            "text": "a changed from two to three.",
+            "notes": [
+              {
+                "kind": "choice",
+                "text": "Three is clearer."
+              }
+            ],
+            "hunkIds": [
+              "working:a.txt:263e1987"
+            ]
+          },
+          {
+            "id": "s2",
+            "title": "More lines",
+            "weight": "normal",
+            "text": "Two lines were added.",
+            "notes": [],
+            "hunkIds": [
+              "working:a.txt:4bd5018d"
+            ]
+          }
+        ]
+      }
+    ],
+    "skipped": [],
+    "dropped": 0,
+    "omitted": {
+      "recap": 1,
+      "contracts": 0
+    }
+  },
+  "before": [
+    "working:a.txt:old-hunk"
+  ],
+  "cost": 0.002
+}

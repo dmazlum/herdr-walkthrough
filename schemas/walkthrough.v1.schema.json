@@ -1,0 +1,450 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://walkthrough.dev/schemas/walkthrough.v1.schema.json",
+  "title": "Walkthrough v1 document",
+  "description": "A self-contained, versioned walkthrough of one diff. Validated by packages/core/src/format.js; see docs/walkthrough-format-v1.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "id",
+    "createdAt",
+    "generator",
+    "source",
+    "task",
+    "diff",
+    "walkthrough",
+    "before",
+    "cost"
+  ],
+  "properties": {
+    "format": {
+      "const": "walkthrough/v1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Opaque cache key; contains no readable absolute paths."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "generator": {
+      "$ref": "#/$defs/generator"
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "task": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/task" }
+      ]
+    },
+    "diff": {
+      "$ref": "#/$defs/diff"
+    },
+    "walkthrough": {
+      "$ref": "#/$defs/walkthrough"
+    },
+    "before": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Hunk ids from a previous walkthrough; old ids are allowed."
+    },
+    "cost": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "number", "minimum": 0 }
+      ]
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "generator": {
+      "type": "object",
+      "required": ["tool", "version", "backend", "model", "language", "promptVersion"],
+      "additionalProperties": false,
+      "properties": {
+        "tool": { "type": "string", "minLength": 1 },
+        "version": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "number" }
+          ]
+        },
+        "backend": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "language": { "type": "string", "minLength": 1 },
+        "promptVersion": { "type": "number" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["kind", "key", "label", "repoName", "base", "head"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string" },
+        "key": { "type": "string" },
+        "label": { "type": "string" },
+        "repoName": { "type": "string" },
+        "base": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string" }
+          ]
+        },
+        "head": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string" }
+          ]
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "required": ["from", "label", "short", "key"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "type": "string" },
+        "label": { "type": "string" },
+        "short": { "type": "string" },
+        "key": { "type": "string" }
+      }
+    },
+    "line": {
+      "type": "object",
+      "required": ["kind", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": [" ", "+", "-", "meta"] },
+        "number": { "type": "number" },
+        "text": { "type": "string" }
+      }
+    },
+    "hunk": {
+      "type": "object",
+      "required": [
+        "id",
+        "header",
+        "context",
+        "oldStart",
+        "oldLines",
+        "newStart",
+        "newLines",
+        "added",
+        "deleted",
+        "lines"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "header": { "type": "string" },
+        "context": { "type": "string" },
+        "oldStart": { "type": "integer", "minimum": 0 },
+        "oldLines": { "type": "integer", "minimum": 0 },
+        "newStart": { "type": "integer", "minimum": 0 },
+        "newLines": { "type": "integer", "minimum": 0 },
+        "added": { "type": "integer", "minimum": 0 },
+        "deleted": { "type": "integer", "minimum": 0 },
+        "lines": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/line" }
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": ["path", "oldPath", "status", "scope", "binary", "generated", "hunks"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "oldPath": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string" }
+          ]
+        },
+        "status": { "type": "string", "minLength": 1 },
+        "scope": { "type": "string" },
+        "binary": { "type": "boolean" },
+        "generated": { "type": "boolean" },
+        "unread": { "type": "string" },
+        "hunks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/hunk" }
+        }
+      }
+    },
+    "diff": {
+      "type": "object",
+      "required": ["files", "unread", "generatedPaths", "hunkCount", "fileCount"],
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/file" }
+        },
+        "unread": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "why"],
+            "properties": {
+              "path": { "type": "string" },
+              "why": { "type": "string" }
+            }
+          }
+        },
+        "generatedPaths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hunkCount": { "type": "integer", "minimum": 0 },
+        "fileCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": ["kind", "text"],
+      "properties": {
+        "kind": { "enum": ["choice", "upkeep", "gap", "divergence", "untested"] },
+        "text": { "type": "string" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "title", "weight", "text", "notes", "hunkIds"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "weight": { "enum": ["key", "normal", "skim"] },
+        "text": { "type": "string" },
+        "notes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/note" }
+        },
+        "hunkIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "part": {
+      "type": "object",
+      "required": ["title", "blurb", "steps"],
+      "properties": {
+        "title": { "type": "string" },
+        "blurb": { "type": "string" },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/step" }
+        }
+      }
+    },
+    "contractChange": {
+      "type": "object",
+      "required": ["name", "operation", "before", "after", "detail", "hunkIds"],
+      "properties": {
+        "name": { "type": "string" },
+        "operation": { "enum": ["added", "removed", "modified"] },
+        "before": { "type": "string" },
+        "after": { "type": "string" },
+        "detail": { "type": "string" },
+        "hunkIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "contract": {
+      "type": "object",
+      "required": ["kind", "title", "summary", "compatibility", "impact", "changes", "rollout"],
+      "properties": {
+        "kind": { "enum": ["database", "protobuf", "api"] },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "compatibility": { "enum": ["additive", "breaking", "mixed", "unknown"] },
+        "impact": { "type": "string" },
+        "changes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/contractChange" }
+        },
+        "rollout": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "required": ["id", "status", "responsibility", "change", "paths", "hunkIds"],
+      "properties": {
+        "id": { "type": "string" },
+        "status": { "enum": ["added", "modified", "context"] },
+        "responsibility": { "type": "string" },
+        "change": { "type": "string" },
+        "paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hunkIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "required": ["from", "to", "label", "hunkIds"],
+      "properties": {
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "label": { "type": "string" },
+        "paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hunkIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "group": {
+      "type": "object",
+      "required": ["id", "title", "nodes", "reason", "hunkIds"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "nodes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "reason": { "type": "string" },
+        "paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hunkIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "architecture": {
+      "type": "object",
+      "required": ["description", "mermaid"],
+      "properties": {
+        "description": { "type": "string" },
+        "mermaid": { "type": "string" },
+        "components": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/component" }
+        },
+        "connections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/connection" }
+        },
+        "groups": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/group" }
+        }
+      }
+    },
+    "recap": {
+      "type": "object",
+      "required": ["changes"],
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["description", "motivation", "paths"],
+            "properties": {
+              "description": { "type": "string" },
+              "motivation": { "type": "string" },
+              "paths": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        },
+        "other": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "architecture": { "$ref": "#/$defs/architecture" }
+      }
+    },
+    "ask": {
+      "type": "object",
+      "required": ["id", "text", "coverage", "hunkIds"],
+      "properties": {
+        "id": { "type": "string" },
+        "text": { "type": "string" },
+        "coverage": { "enum": ["seen", "partly", "absent"] },
+        "hunkIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "walkthrough": {
+      "type": "object",
+      "required": ["title", "summary", "parts", "skipped"],
+      "properties": {
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "parts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/part" }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "note"],
+            "properties": {
+              "path": { "type": "string" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "contracts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/contract" }
+        },
+        "recap": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/recap" }
+          ]
+        },
+        "asks": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/ask" }
+            }
+          ]
+        },
+        "dropped": { "type": "integer", "minimum": 0 },
+        "omitted": {
+          "type": "object",
+          "required": ["recap", "contracts"],
+          "properties": {
+            "recap": { "type": "integer", "minimum": 0 },
+            "contracts": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}
