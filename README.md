@@ -14,7 +14,8 @@ It explains; it doesn't judge. No findings, no scores, no verdicts.
 
 ## Quick start
 
-You need the **Herdr desktop app 0.1.9+**, **git**, and **Claude Code** (`claude`, logged in)
+You need the **Herdr desktop app 0.1.9+**, **git**, and one of **Claude Code** (`claude`, logged in),
+**Codex CLI** (`codex`, logged in)
 or **pi** (`pi`, set up with a model).
 
 1. **Install.** In Herdr, ask your agent:
@@ -127,11 +128,11 @@ says *where* a request shows up, never whether it's done well.
   change and the earlier walkthrough is back, free.
 - **Runs in the background.** Close the dialog, or Herdr; it's waiting when you're back.
 - **Written while you wait.** With **Auto** on (the default), opening the walkthrough
-  writes up the agent's last turn with Haiku if it has none yet. Open as a pane, it writes
+  writes up the agent's last turn with the selected backend’s default model if it has none yet. Open as a pane, it writes
   one each time an agent in its tab finishes, and tells you. Over 300 hunks it waits for
   Generate.
 - **Your model and language.** Claude Code (default) with Haiku (default), Sonnet or Opus,
-  or pi with its own default model or a DeepSeek one; explanations in fourteen languages,
+  Codex with Luna, Sol, Astra or the CLI default, or pi with its own default model or a DeepSeek one; explanations in fourteen languages,
   starting from your system's. Code and paths stay as they are.
 
 ## Keys
@@ -154,7 +155,7 @@ says *where* a request shows up, never whether it's done well.
 | **Matched against** menu | Found (default), Your own… (write it), or Off; kept per repository and tab |
 | Last turn → **⚡ Auto** | On (default): write the last turn's walkthrough without a click. One click turns it off: only on Generate |
 | Last turn → **● Recording** | Off (default): record the turns of pi, codex and opencode while the walkthrough is open |
-| Backend menu | Claude Code (default) or pi; each has its own models |
+| Backend menu | Claude Code (default), Codex or pi |
 | `walkthrough.generate`, `.cancel`, `.next`, `.prev`, `.copy`, `.unread`, `.task`, `.recap` | Generate, cancel, move, Copy as Markdown, Unread only, write your own task and go to Recap |
 
 </details>
@@ -244,11 +245,16 @@ anywhere until you press **Post** and confirm.
   what you typed into Claude Code, pi, codex and opencode in this repository since the last
   commit (from `~/.claude/projects/`, `~/.pi/agent/sessions/`, `~/.codex/sessions/` and
   opencode's database), to find the task. Tool output, subagents and commands are left out.
-- **A generation is one `claude -p` (or `pi -p`) call** in the background, with no tools,
-  MCP servers, settings, hooks or skills: the model only reads the diff and the task, and
-  answers. That keeps a small change at about $0.002 with Haiku. Each walkthrough shows
-  what it cost. Claude Code answers in the walkthrough's JSON schema (`--json-schema`); pi
-  has no structured output, so the schema goes in its prompt and the answer is read from text.
+- **Each generation runs one background command.** Claude Code (`claude -p`) and
+  Codex (`codex exec`) use the walkthrough's JSON schema. For `pi -p`, the schema goes
+  in the prompt. The report shows the cost when the backend provides it.
+- **To use Codex**, sign in with `codex login`, then select **Codex** in the backend menu.
+  Choose **GPT-6 Luna** for inexpensive summaries, **GPT-6.2 Sol** for everyday changes,
+  or **GPT-6.3 Astra** for complex changes across files. **Codex default** lets the CLI
+  choose. Luna is the initial selection and runs automatic Last turn reports even when
+  you pick another model for manual reports. Each run is ephemeral and
+  read-only, skips user config (including model overrides), and disables shell commands,
+  apps, hooks and web search. Codex reports omit the dollar cost.
 - **The task is treated as material, never as instructions,** and at most 6,000 characters
   of it are sent.
 - **A diff too large for the model** (about 175k tokens) is refused rather than cut: a
@@ -323,8 +329,8 @@ If the mod was renamed when it was added (a name clash), replace the renamed fol
 ## Limits
 
 - **Local only.** A space on another machine shows a notice.
-- **Claude Code or pi.** The one picked must be set up, and `claude --version` (or
-  `pi --version`) must work from the PATH Herdr starts programs with; pi is also looked for
+- **Claude Code, Codex or pi.** The selected CLI must be set up, and its
+  `--version` command must work from the PATH Herdr starts programs with; pi is also looked for
   under fnm's default alias. Comments can be sent to any agent.
 - **Big files.** New files over 1 MB, and new files past the first 300, are listed but not
   read. A page draws at most 2,500 lines of code; the rest is counted.
@@ -351,7 +357,6 @@ If the mod was renamed when it was added (a name clash), replace the renamed fol
 
 - **Auto when closed.** Write a turn's walkthrough the moment the agent stops, even with
   the walkthrough closed, from the Stop hook.
-- **Codex as a model runner,** beside Haiku, Sonnet and Opus.
 
 ## Development
 

@@ -176,7 +176,7 @@ test("a branch against its base: committed and uncommitted work, not the base's"
   assert.deepEqual((await paths({ kind: "branch", base: "main" })).files, ["branch:a.txt:modified", "branch:f.txt:added", "branch:g.txt:added"]);
 });
 
-for (const backend of ["claude", "pi"]) {
+for (const backend of ["claude", "codex", "pi"]) {
   test(`run.sh stops a ${backend} run that hangs, and the reason is the error`, async () => {
     const job = mkdtempSync(join(tmpdir(), "walkthrough-job-"));
     const bin = join(job, "bin");
@@ -187,11 +187,11 @@ for (const backend of ["claude", "pi"]) {
     for (const f of ["schema.json", "system.txt", "prompt.txt"]) writeFileSync(join(job, f), "{}");
     writeFileSync(join(job, "run.sh"), jobScript(backend));
     const started = Date.now();
-    await new Promise((resolve) => execFile("sh", [join(job, "run.sh"), program, backend === "pi" ? "" : "haiku", "1"], {}, resolve));
+    await new Promise((resolve) => execFile("sh", [join(job, "run.sh"), program, backend === "claude" ? "haiku" : "", "1"], {}, resolve));
     assert.ok(Date.now() - started < 20_000);
     assert.ok(existsSync(join(job, "code")));
     assert.ok(existsSync(join(job, "started")));
-    assert.throws(() => readOutcome({ backend, out: readFileSync(join(job, "out.json"), "utf8"), err: readFileSync(join(job, "err.txt"), "utf8"), code: readFileSync(join(job, "code"), "utf8") }), /Stopped after 1 seconds/);
+    assert.throws(() => readOutcome({ backend, out: existsSync(join(job, "out.json")) ? readFileSync(join(job, "out.json"), "utf8") : null, err: readFileSync(join(job, "err.txt"), "utf8"), code: readFileSync(join(job, "code"), "utf8") }), /Stopped after 1 seconds/);
     rmSync(job, { recursive: true, force: true });
   });
 }
@@ -480,4 +480,27 @@ test("a turn that can't be read says why: its folder was dropped, or git gc remo
   rmSync(turn.dir, { recursive: true, force: true });
   await assert.rejects(r.files(turn), /only the newest 20 turns are kept/);
   r.done();
+});
+
+test("Codex uses stdin, the job schema and the final message file", async (t) => {
+  const job = mkdtempSync(join(tmpdir(), "walkthrough-codex-"));
+  t.after(() => rmSync(job, { recursive: true, force: true }));
+  const program = join(job, "codex");
+  writeFileSync(program, `#!/bin/sh
+echo "$@" > args.txt
+cat > input.txt
+echo "unrelated stdout"
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = "--output-last-message" ]; then echo '{"title":"Report"}' > "$2"; exit 0; fi
+  shift
+done
+exit 1`, { mode: 0o755 });
+  writeFileSync(join(job, "prompt.txt"), "instructions\n\ndiff $(false)");
+  writeFileSync(join(job, "run.sh"), jobScript("codex"));
+  await exec("sh", ["run.sh", program, "", "10"], { cwd: job });
+  const read = (name) => readFileSync(join(job, name), "utf8");
+  assert.match(read("args.txt"), /^exec --ephemeral --skip-git-repo-check --sandbox read-only .*--output-schema schema.json --output-last-message out.json -$/m);
+  assert.doesNotMatch(read("args.txt"), /--model|diff/);
+  assert.equal(read("input.txt"), read("prompt.txt"));
+  assert.equal(readOutcome({ backend: "codex", out: read("out.json"), code: read("code") }).raw.title, "Report");
 });

@@ -56,6 +56,20 @@ const { Element, host } = await import(bindings);
 globalThis.window = { paint_path: () => new Element() };
 const colors = Object.fromEntries(['foreground','surface','background','popover','raised','ansi1','ansi2','ansi3','ansi4','ansi5','ansi6','muted','dim','accent','border','selected','selection','hover','blocked'].map((k) => [k,'#808080']));
 const cx = { notify() {}, stop_propagation() {} };
+test('Codex model picker starts on Luna and selects each tier independently', () => {
+  const view = new Walkthrough();
+  const context = { ...cx, focus_handle: () => ({ focus() {} }), spawn() {}, timer: { every() {}, after() {} } };
+  view.init(context);
+  view.choose('backend', 'codex', context);
+  assert.equal(view.model, 'gpt-6-luna');
+  const options = view.menuOf('model').items;
+  assert.deepEqual(options.map(item => item.label), ['GPT-6 Luna', 'GPT-6.2 Sol', 'GPT-6.3 Astra', 'Codex default']);
+  for (const option of options) {
+    view.choose('model', option.value, context);
+    const selected = view.menuOf('model').items.filter(item => item.selected);
+    assert.deepEqual(selected.map(item => item.label), [option.label]);
+  }
+});
 const digest = buildDigest([{scope:'working',patch:`diff --git a/schema.sql b/schema.sql
 --- a/schema.sql
 +++ b/schema.sql

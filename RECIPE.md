@@ -1,7 +1,7 @@
 # Walkthrough
 
 A dialog (or pane) that turns the diff of the focused terminal's repository into a guided
-reading: a model (through Claude Code, or pi) groups related hunks into steps, orders them so each builds on the last, and
+reading: a model (through Claude Code, Codex or pi) groups related hunks into steps, orders them so each builds on the last, and
 explains what each step changes, with the step's code under the explanation. A contents
 column lists the steps; everything no step covers is listed at the end. It explains a
 change and never judges it.
@@ -477,7 +477,10 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   --json-schema "$(cat schema.json)" --system-prompt "$(cat system.txt)" < prompt.txt >
   out.json 2> err.txt &`; for pi, `"$1" -p --mode json --no-tools --no-extensions --no-mcp
   --no-skills --no-context-files --no-session [--model $2]` with the schema appended to
-  the system prompt (pi has no structured output). It writes `pid` and the run's
+  the system prompt (pi has no structured output). Codex runs `codex exec` with
+  `--output-schema schema.json --output-last-message out.json`, reading the instructions
+  and diff together from stdin. It uses an ephemeral read-only session without user config.
+  The script writes `pid` and the run's
   `ps -o lstart=` as `started` (pi rewrites its process title, so a pid is trusted only
   while its start time matches), starts a watchdog beside it that kills the run after
   `seconds` (checking every 3 s and leaving with it), waits, writes `code`. Starting a job
@@ -495,7 +498,7 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   `appHome`, `focused`, `panes`, `spaces`, `agents`, `notify`, `shared`/`setShared`,
   `nextCommand`, `props`, `closeOverlay`, `theme`, `settings().font_family`, `checking`;
   and the host's `fetch` for the update check. Programs run:
-  `git`, `claude` or `pi`, `python3` (opencode's database), `sh`, `env`, `date`, `find`, `head`, `nohup`, `kill`, `mkdir`, `rm`, `ls`, `wc`, `defaults`,
+  `git`, `claude`, `codex` or `pi`, `python3` (opencode's database), `sh`, `env`, `date`, `find`, `head`, `nohup`, `kill`, `mkdir`, `rm`, `ls`, `wc`, `defaults`,
   `stat`, `grep`, `cut`, `tail`.
 - `turnview.js` (the Last turn tab's state, Auto, the recorder and the hook help),
   `lib/recorder.js` (when a recorded turn starts and ends: a new prompt in a pi, codex or

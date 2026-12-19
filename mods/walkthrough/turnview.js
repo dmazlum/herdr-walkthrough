@@ -12,10 +12,10 @@ import { AUTO_MODEL } from "./lib/job.js";
 import { turnsFolder, listTurns, closeTurn, readDiff, readPreferences, keyFor, hasEntry, jobOf, preparePrompt, fits, startJob, finished, finishJob, copyText, hookScript, startTurn, endTurn, agentSessions, claimRecorder } from "./engine.js";
 import { button, formatElapsed } from "./ui.js";
 
-// Written without a click only by the cheapest model, and only for a change small enough to be cheap.
+// Written without a click only by the backend's default model, and only for a change small enough to be cheap.
 export const AUTO_MAX_HUNKS = 300;
 export const AUTO = [
-  { key: "on-open", name: "While open", about: "When an agent's turn ends, and on opening, write its walkthrough with the cheapest model (300 hunks at most)" },
+  { key: "on-open", name: "While open", about: "When an agent's turn ends, and on opening, write its walkthrough with the backend's default model (300 hunks at most)" },
   { key: "off", name: "Off", about: "Only when you press Generate" },
 ];
 export const DEFAULT_AUTO = "on-open";
@@ -208,7 +208,7 @@ export function announce(source) {
 
 /**
  * Writes the walkthrough of a finished turn that has none yet, with the
- * backend's cheapest model, in the background. Once per turn per open walkthrough; never past
+ * backend's default model, in the background. Once per turn per open walkthrough; never past
  * AUTO_MAX_HUNKS, where Generate is waited for.
  */
 export async function autoGenerate(v, cx, turn) {

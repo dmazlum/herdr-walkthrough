@@ -325,9 +325,20 @@ test("each backend has its own models, Claude by default, and a saved model neve
   assert.equal(modelOf("pi-default").model, "");
   assert.equal(modelFor("claude", "haiku"), "haiku");
   assert.equal(modelFor("claude", "deepseek/deepseek-flash"), "haiku");
+  assert.equal(modelFor("codex", "haiku"), "gpt-6-luna");
+  assert.equal(AUTO_MODEL.codex, "gpt-6-luna");
+  assert.equal(modelFor("codex", "codex-default"), "codex-default");
+  for (const key of ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"]) {
+    assert.equal(modelFor("codex", key), key);
+    assert.equal(modelOf(key).backend, "codex");
+    assert.equal(modelOf(key).model, key);
+    assert.equal(modelFor("claude", key), "haiku");
+  }
+  assert.equal(modelOf("codex-default").model, "");
+  assert.equal(backendOf("codex").program, "codex");
   assert.equal(modelFor("pi", "haiku"), "pi-default");
   assert.equal(modelFor("pi", "deepseek/deepseek-flash"), "deepseek/deepseek-flash");
-  for (const b of ["claude", "pi"]) assert.equal(modelOf(AUTO_MODEL[b]).backend, b);
+  for (const b of ["claude", "codex", "pi"]) assert.equal(modelOf(AUTO_MODEL[b]).backend, b);
   // Keys name one model only: a cache key holding one names its backend too.
   const keys = Object.values(MODELS).flat().map((m) => m.key);
   assert.equal(new Set(keys).size, keys.length);
@@ -354,7 +365,10 @@ test("the job script passes no tools, keeps --json-schema for Claude, and record
   assert.match(pi, /'--mode' 'json'/);
   assert.match(pi, /'--no-tools'/);
   assert.doesNotMatch(pi, /--json-schema/);
-  for (const s of [claude, pi]) {
+  const codex = jobScript("codex");
+  assert.ok(isRunCommand(codex));
+  assert.ok(!isRunCommand("codex exec --ephemeral"));
+  for (const s of [claude, codex, pi]) {
     assert.match(s, /\$\{2:\+--model "\$2"\}/);
     assert.match(s, /ps -o lstart= -p "\$pid"/);
     // The watchdog runs beside the run, so the code is written as soon as it exits.
@@ -411,4 +425,12 @@ test("a hunk's header in words: where it starts, what was skipped, and the funct
   assert.deepEqual(hunkLabel(c, b), { at: "Line 90", skipped: 48, context: "" });
   assert.equal(numberDigits(file.hunks), 2);
   assert.equal(numberDigits([{ oldStart: 990, oldLines: 20, newStart: 1, newLines: 1 }]), 4);
+});
+
+test("Codex reads only a successful final message and reports authentication errors", () => {
+  const files = { backend: "codex", out: '{"title":"Report"}', code: "0\n" };
+  assert.deepEqual(readOutcome(files), { raw: { title: "Report" }, cost: null });
+  assert.throws(() => readOutcome({ ...files, code: "1", err: "401 Unauthorized" }), { code: "login" });
+  assert.throws(() => readOutcome({ ...files, out: null, code: "127" }), /codex exited with 127/);
+  assert.throws(() => readOutcome({ ...files, out: "bad output" }), /not JSON/);
 });

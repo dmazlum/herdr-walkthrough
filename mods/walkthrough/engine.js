@@ -89,7 +89,8 @@ export async function postComment(top, number, text) {
 
 /** The program a backend's runs start: pi through the PATH Herdr sees, else fnm's default alias. */
 export async function programOf(backend) {
-  if (backendOf(backend).key !== "pi") return "claude";
+  const { key, program } = backendOf(backend);
+  if (key !== "pi") return program;
   const r = await exec("sh", ["-c", 'command -v pi 2>/dev/null || printf %s "$HOME/.local/share/fnm/aliases/default/bin/pi"']).catch(() => null);
   return (r?.stdout ?? "").trim().split("\n")[0] || "pi";
 }
@@ -380,7 +381,9 @@ export async function startJob(repo, diff, { key, model, language, prompt, sourc
   // system prompt and the answer is parsed from text.
   const system = backend === "pi" ? `${prompt.system}\n\nAnswer with ONE JSON object that matches this JSON Schema exactly, and nothing else:\n${JSON.stringify(schema)}` : prompt.system;
   await writeTextFile(`${dir}/system.txt`, system, null);
-  await writeTextFile(`${dir}/prompt.txt`, prompt.prompt, null);
+  // Codex takes one stdin prompt. Keep the diff out of argv even on large jobs.
+  const input = backend === "codex" ? `${system}\n\n${prompt.prompt}` : prompt.prompt;
+  await writeTextFile(`${dir}/prompt.txt`, input, null);
   await writeTextFile(`${dir}/schema.json`, JSON.stringify(schema), null);
   await writeTextFile(`${dir}/run.sh`, jobScript(backend), null);
   await writeTextFile(`${dir}/meta.json`, JSON.stringify(meta), null);
