@@ -90,8 +90,8 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
    - right: once a diff is read, the task dropdown, soft while a task is found
      ("◎ prompt", "◎ PR description", "◎ commit message", "◎ 3 prompts", "◎ yours",
      "No task found", "No task (off)"; rows Found (hint: where it came from, or "Nothing
-     found for this change"), Your own… (hint: its first line) and Off); then the model
-     (Haiku, Sonnet, Opus) and language (its own name: Türkçe, Deutsch …) dropdowns as ghost
+     found for this change"), Your own… (hint: its first line) and Off); then the backend (Claude Code, Codex or pi),
+     model and language dropdowns as ghost
      buttons in one bordered group (radius 8) with a 1px divider. Dropdown faces end in "▾".
    - Dropdowns open a menu (12px radius, rows radius 8, `popover`, `border`, shadow) under the toolbar,
      left-aligned for base and commit, right-aligned for model and language; the chosen row
@@ -395,17 +395,18 @@ A dialog 74% of the window wide and 80% tall (`modal`), on `theme().popover`; as
   request: step 5." Post to #12 leaves the task out unless it came from that pull
   request's description. The whole Markdown sits between `<!-- walkthrough -->` and
   `<!-- /walkthrough -->`.
-- **Auto** (`autoGenerate` in the prefs: `on-open`, the default, or `off`): on open, the
-  turn the tab shows, when finished and without a walkthrough by Haiku or by the picked
-  model, is written with Haiku in the background (followed to its end even when another
-  turn is picked meanwhile); in a pane (`props().overlay` unset), when an agent
+- **Auto** defaults to `on-open`. The automatic model is Haiku for Claude Code,
+  GPT-6 Luna for Codex and the configured default for pi. On opening, generate a report
+  for the selected completed turn unless the automatic or selected model already has one.
+  Follow the job in the background even if the user picks another turn. In a pane
+  (`props().overlay` unset), when an agent
   of this tab (`agents()`, `tab` the pane's) goes from `working` to `done` or `idle`, its
-  newest finished turn is, once its Stop hook has written `end.meta` (up to 45 s: the
+  newest finished turn is eligible once its Stop hook has written `end.meta` (up to 45 s: the
   hook's 30 s timeout and 15). Never a turn the mod froze (`interrupted=1`): its end may
   hold the person's own edits, so it waits for Generate. Never past 300 hunks or the prompt limit, and once per turn per open walkthrough. A finished
   run posts `notify({ title: "Walkthrough ready", body: 'Last turn: "…"', level:
-  "success" })`. `on-stop` (written with the walkthrough closed) is planned.
-- Model, language, scope, Auto and each repository's base are remembered in
+  "success" })`. Turn Auto off to require Generate.
+- Backend, model, language, scope, Auto and each repository's base are remembered in
   `shared("walkthrough.prefs")`. The first language is the system's (`defaults read -g
   AppleLanguages`, else `$LANG`).
 - Keys from `keys.json`: `cmd-shift-k` → `mod.open:walkthrough`. Mod commands:
@@ -640,10 +641,10 @@ without copying again). It prints nothing and always exits 0.
 - Copy the index with `cp -p`: a copy with a new modification time makes git trust the
   stats of a file edited in the same second as the index was written (racy git), and a
   same-size edit is missed.
-- Last turn's `on-stop` (written when the agent stops, with no walkthrough open, by
-  `node bin/prewarm.mjs`) is planned and not built: the engine calls `herdr` directly.
-- Claude Code is the only model runner; Codex (`codex exec` with a JSON schema) is planned
-  and not built.
+- Claude Code hooks can record turns while Walkthrough is closed. Automatic generation
+  requires an open walkthrough. A job already in progress can finish after the window closes.
+- Keep model identifiers and automatic defaults in [lib/job.js](mods/walkthrough/lib/job.js).
+  The [model table](README.md#models) lists the supported choices for each backend.
 
 ## Done when
 
@@ -651,7 +652,7 @@ without copying again). It prints nothing and always exits 0.
 - In a repository with staged, unstaged and new files, Uncommitted lists all of them, a
   lockfile marked "generated"; Staged lists only the staged file.
 - Generate shows the progress rows, then a walkthrough with a title, summary, parts and
-  steps, each step's code under it, and "$0.00x" under the contents; the lockfile is under
+  steps and each step's code under it. Show the cost only when supplied. The lockfile is under
   Not covered as "Generated file, not sent to the model."
 - `herdr-app do overlay.close` during a generation, wait, reopen: the walkthrough is there
   and `~/.herdr/walkthrough/jobs/` is empty.
@@ -666,14 +667,14 @@ without copying again). It prints nothing and always exits 0.
   exactly those two files, not edits made before or after it; the repository's
   `.git/index` and `.git/objects` are byte for byte and time for time as they were.
 - In a pane with Auto on, an agent finishing a turn brings a "Walkthrough ready"
-  notification and the turn's walkthrough, by Haiku.
+  notification and a report from the backend's automatic model.
 - → through two steps ticks them; close and reopen: the ticks are there, "2 / N read", and it
   opens on the first step not read. Stage the code: still ticked. `u` hides the read steps.
 - Edit a line a read step covers and reopen: "1 step changed since you last read it." Go →
   lands on it; under Not covered the edit is "Unread". Regenerate: steps whose hunks didn't
   change are ticked at once.
-- Commit on a commit with a body shows "Task: commit message"; Generate opens on the task
-  page, each request with its steps, and each step says which request it serves. A merge
+- Commit on a commit with a body shows "Task: commit message"; the Task page follows
+  Recap and links each request to its steps. A merge
   of a pull request is matched against the pull request's title, not "Merge pull request
   #8 from …".
 - Task → Off, Generate: no task page, no Task row, and the key and prompt are those of a
