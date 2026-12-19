@@ -1,7 +1,7 @@
 import { div, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { diagramFocus } from "./lib/focus.js";
-import { layoutDiagram } from "./lib/diagram.js";
+import { diagramFocus } from "./vendor/core/focus.js";
+import { layoutDiagram } from "./vendor/core/diagram.js";
 
 /** Mix the live theme rather than fixing the drawing to a dark-only palette. */
 function mix(a, b, amount) {

@@ -1,32 +1,32 @@
-import { contractStrings } from "./lib/contract-language.js";
-import { contractChangeEvidence, contractChangeTargets } from "./lib/contract-evidence.js";
+import { contractStrings } from "./vendor/core/contract-language.js";
+import { contractChangeEvidence, contractChangeTargets } from "./vendor/core/contract-evidence.js";
 import { contractPage } from "./contracts-view.js";
-import { reportPages, blueprintFileTargets } from "./lib/navigation.js";
+import { reportPages, blueprintFileTargets } from "./vendor/core/navigation.js";
 // The walkthrough: a change read in the order it makes sense, one step at a
 // time, with the code each step talks about under it.
 
-import { mermaidWithConnections } from "./lib/diagram.js";
+import { mermaidWithConnections } from "./vendor/core/diagram.js";
 import { blueprintView } from "./blueprint-view.js";
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, VirtualListScrollHandle, TextView } from "gpui-base";
 import { spaces, panes, focused, agents, theme, props, closeOverlay, hc, exec, nextCommand, settings, shared, setShared, watchFolder, notify } from "herdr";
 import * as herdr from "herdr";
-import { updater, VERSION, PROMPT, RELEASES } from "./lib/update.js";
-import { SCOPES, repoAt, currentHead, repositoryStamp, defaultBase, baseChoices, recentCommits, pullRequests, sourceKey, commitMessage, taskSince } from "./lib/sources.js";
-import { overlay, fileTotals, overlayAsks, asksOf } from "./lib/walkthrough.js";
-import { TASK_MODES, taskChoice, resolveTask, taskKey, taskCacheKey, clip, MAX_TASK_CHARS } from "./lib/task.js";
-import { numberLines, hunkLabel, numberDigits } from "./lib/hunks.js";
-import { tokenize } from "./lib/highlight.js";
-import { LANGUAGES, languageOf, fromLocale } from "./lib/languages.js";
-import { BACKENDS, DEFAULT_BACKEND, backendOf, modelsOf, modelFor, modelOf } from "./lib/job.js";
-import { estimateTokens, codeKey, placeKey, MAX_PROMPT_CHARS } from "./lib/cache.js";
-import { formatComments, addComment, sameSpot } from "./lib/comments.js";
-import { toMarkdown, recapMarkdown } from "./lib/export.js";
-import { recapStrings } from "./lib/recap-language.js";
-import { readKey, hunkRead, isRead, markStep, unmarkStep, mergeRead, changedSince } from "./lib/read.js";
+import { updater, VERSION, PROMPT, RELEASES } from "./vendor/core/update.js";
+import { SCOPES, repoAt, currentHead, repositoryStamp, defaultBase, baseChoices, recentCommits, pullRequests, sourceKey, commitMessage, taskSince } from "./vendor/core/sources.js";
+import { overlay, fileTotals, overlayAsks, asksOf } from "./vendor/core/walkthrough.js";
+import { TASK_MODES, taskChoice, resolveTask, taskKey, taskCacheKey, clip, MAX_TASK_CHARS } from "./vendor/core/task.js";
+import { numberLines, hunkLabel, numberDigits } from "./vendor/core/hunks.js";
+import { tokenize } from "./vendor/core/highlight.js";
+import { LANGUAGES, languageOf, fromLocale } from "./vendor/core/languages.js";
+import { BACKENDS, DEFAULT_BACKEND, backendOf, modelsOf, modelFor, modelOf } from "./vendor/core/job.js";
+import { estimateTokens, codeKey, placeKey, MAX_PROMPT_CHARS } from "./vendor/core/cache.js";
+import { formatComments, addComment, sameSpot } from "./vendor/core/comments.js";
+import { toMarkdown, recapMarkdown } from "./vendor/core/export.js";
+import { recapStrings } from "./vendor/core/recap-language.js";
+import { readKey, hunkRead, isRead, markStep, unmarkStep, mergeRead, changedSince } from "./vendor/core/read.js";
 import { readDiff, readPreferences, matters, keyFor, findShown, preparePrompt, fits, promptChars, jobOf, startJob, alive, finished, cancelJob, finishJob, copyText, postComment, backendVersion, systemLocale, ensureDirs, loadRead, saveRead, transcriptMessages } from "./engine.js";
 import { button, chip, menu, picker, logo, kbd, tag, eyebrow, upper, meter, callout, pageFrame, PAGE_PADDING, formatElapsed, formatTokens } from "./ui.js";
-import { turnSource, isOpen, firstLine } from "./lib/turns.js";
+import { turnSource, isOpen, firstLine } from "./vendor/core/turns.js";
 import { AUTO, DEFAULT_AUTO, autoOf, startTurns, loadTurns, turnLabel, turnItems, chooseTurn, turnTick, autoGenerate, announce, hookHelp, startRecorder, stopRecorder } from "./turnview.js";
 
 const PREFS = "walkthrough.prefs";

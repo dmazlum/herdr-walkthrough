@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tokenize } from "../mods/walkthrough/lib/highlight.js";
+import { tokenize } from "../packages/core/src/highlight.js";
 
 const kinds = (text, path) => tokenize(text, path).filter((t) => t.kind !== "plain").map((t) => [t.text, t.kind]);
 const joined = (text, path) => tokenize(text, path).map((t) => t.text).join("");

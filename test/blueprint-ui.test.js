@@ -155,8 +155,8 @@ test('dimmed nodes remain clickable, and Show all clears selection without touch
 });
 
 const { contractPage } = await import(await load('contracts-view.js', { './ui.js': ui }));
-const { LANGUAGES } = await import('../mods/walkthrough/lib/languages.js');
-const { contractStrings } = await import('../mods/walkthrough/lib/contract-language.js');
+const { LANGUAGES } = await import('../packages/core/src/languages.js');
+const { contractStrings } = await import('../packages/core/src/contract-language.js');
 test('actual contract renderer localizes headings, operations, placeholders and source controls for every selected language', () => {
   const page = { kind: 'database', title: 'Example', summary: 'Summary', compatibility: 'unknown', impact: 'Impact', paths: ['schema.sql'], rollout: [],
     changes: [{ name: 'field', operation: 'added', before: '', after: 'field text', detail: 'Detail' }, { name: 'old', operation: 'removed', before: 'old text', after: '', detail: 'Detail' }] };

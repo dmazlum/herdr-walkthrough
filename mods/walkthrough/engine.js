@@ -11,17 +11,17 @@
 //   preferences.md         optional: the reader's own wishes, added to every prompt
 
 import { exec, home, appHome, readTextFile, writeTextFile, notify } from "herdr";
-import { loadSections, sourceKey, describe, git, worthReading, ghError, turnsKey, snapshotTree } from "./lib/sources.js";
-import { buildDigest } from "./lib/digest.js";
-import { buildPrompt } from "./lib/prompt.js";
-import { schemaFor, normalize, VERSION } from "./lib/walkthrough.js";
-import { cacheKey, codeKey, placeKey, deadline, MAX_PROMPT_CHARS } from "./lib/cache.js";
-import { longHash } from "./lib/hash.js";
-import { mergeRead } from "./lib/read.js";
-import { jobScript, readOutcome, isRunCommand, backendOf, modelOf } from "./lib/job.js";
-import { parseListing, resolveEnds, LISTING, RECORDER_LOCK } from "./lib/turns.js";
-import { taskKey, taskCacheKey, parseTranscript, projectSlug, jsonPath, TRANSCRIPTS } from "./lib/task.js";
-import { parseSessionHeads, parsePiSession, parseCodexSession, parseOpencode, mergePrompts, inRepo, SESSION_HEADS } from "./lib/agents.js";
+import { loadSections, sourceKey, describe, git, worthReading, ghError, turnsKey, snapshotTree } from "./vendor/core/sources.js";
+import { buildDigest } from "./vendor/core/digest.js";
+import { buildPrompt } from "./vendor/core/prompt.js";
+import { schemaFor, normalize, VERSION } from "./vendor/core/walkthrough.js";
+import { cacheKey, codeKey, placeKey, deadline, MAX_PROMPT_CHARS } from "./vendor/core/cache.js";
+import { longHash } from "./vendor/core/hash.js";
+import { mergeRead } from "./vendor/core/read.js";
+import { jobScript, readOutcome, isRunCommand, backendOf, modelOf } from "./vendor/core/job.js";
+import { parseListing, resolveEnds, LISTING, RECORDER_LOCK } from "./vendor/core/turns.js";
+import { taskKey, taskCacheKey, parseTranscript, projectSlug, jsonPath, TRANSCRIPTS } from "./vendor/core/task.js";
+import { parseSessionHeads, parsePiSession, parseCodexSession, parseOpencode, mergePrompts, inRepo, SESSION_HEADS } from "./vendor/core/agents.js";
 
 const MAX_ENTRIES = 200;
 export const dataDir = () => `${home()}/.herdr/walkthrough`;
@@ -143,7 +143,7 @@ let opencodeWarned = false;
 export async function agentSessions(top, since) {
   const minutes = String(Math.min(43_200, Math.max(1, Math.ceil((Date.now() - since) / 60_000) + 1)));
   const roots = { pi: `${home()}/.pi/agent/sessions`, codex: `${home()}/.codex/sessions` };
-  const script = `${appHome()}/mods/walkthrough/lib/opencode-prompts.py`;
+  const script = `${appHome()}/mods/walkthrough/vendor/core/opencode-prompts.py`;
   const [heads, oc] = await Promise.all([
     exec("sh", ["-c", SESSION_HEADS, minutes, roots.pi, roots.codex]).catch(() => null),
     exec("python3", [script, top, String(Math.floor(since))]).catch(() => null),

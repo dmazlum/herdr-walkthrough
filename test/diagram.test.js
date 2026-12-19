@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { layoutDiagram, parseMermaid, wrapLabel } from "../mods/walkthrough/lib/diagram.js";
-import { recapMarkdown } from "../mods/walkthrough/lib/export.js";
+import { layoutDiagram, parseMermaid, wrapLabel } from "../packages/core/src/diagram.js";
+import { recapMarkdown } from "../packages/core/src/export.js";
 
 const source = 'flowchart TB\nA["Panel użytkownika"]\nB["Warstwa zapytań"]\nC["Baza danych"]\nD["Serwer MCP"]\nA --> B\nD --> B\nB --> C\nA --> C';
 function checkGeometry(g) {
@@ -69,9 +69,9 @@ test('branches use distinct ports and all connector segments remain orthogonal',
 });
 
 test('reserved Mermaid words as ids are renamed consistently, so exports stay renderable', async () => {
-  const { canonicalMermaid } = await import('../mods/walkthrough/lib/diagram.js');
-  const { normalizeComponents } = await import('../mods/walkthrough/lib/blueprint.js');
-  const { normalizeConnections } = await import('../mods/walkthrough/lib/connections.js');
+  const { canonicalMermaid } = await import('../packages/core/src/diagram.js');
+  const { normalizeComponents } = await import('../packages/core/src/blueprint.js');
+  const { normalizeConnections } = await import('../packages/core/src/connections.js');
   const src = canonicalMermaid('flowchart TB\nA["Start"]\nend["Finish"]\nA --> end');
   assert.equal(src, 'flowchart TB\nA["Start"]\nend_["Finish"]\nA --> end_');
   assert.doesNotMatch(src, /(^|\s)end(\s|$)/m);

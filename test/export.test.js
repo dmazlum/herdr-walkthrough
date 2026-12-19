@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDigest } from "../mods/walkthrough/lib/digest.js";
-import { normalize, overlay } from "../mods/walkthrough/lib/walkthrough.js";
-import { toMarkdown } from "../mods/walkthrough/lib/export.js";
+import { buildDigest } from "../packages/core/src/digest.js";
+import { normalize, overlay } from "../packages/core/src/walkthrough.js";
+import { toMarkdown } from "../packages/core/src/export.js";
 
 const PATCH = `diff --git a/src/a.js b/src/a.js
 index 1..2 100644

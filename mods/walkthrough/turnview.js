@@ -6,9 +6,9 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, notify, settings, watchFolder } from "herdr";
-import { turnSource, pickTurn, keepTurn, lastFinished, isOpen, autoWritable, firstLine, ago, hookSettings, HOOK_WAIT } from "./lib/turns.js";
-import { recorderState, recorderStep, lookSince, RECORD_EVERY } from "./lib/recorder.js";
-import { AUTO_MODEL } from "./lib/job.js";
+import { turnSource, pickTurn, keepTurn, lastFinished, isOpen, autoWritable, firstLine, ago, hookSettings, HOOK_WAIT } from "./vendor/core/turns.js";
+import { recorderState, recorderStep, lookSince, RECORD_EVERY } from "./vendor/core/recorder.js";
+import { AUTO_MODEL } from "./vendor/core/job.js";
 import { turnsFolder, listTurns, closeTurn, readDiff, readPreferences, keyFor, hasEntry, jobOf, preparePrompt, fits, startJob, finished, finishJob, copyText, hookScript, startTurn, endTurn, agentSessions, claimRecorder } from "./engine.js";
 import { button, formatElapsed } from "./ui.js";
 

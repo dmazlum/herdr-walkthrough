@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeConnections } from '../mods/walkthrough/lib/connections.js';
-import { layoutDiagram, mermaidWithConnections, parseMermaid } from '../mods/walkthrough/lib/diagram.js';
-import { normalize, SCHEMA, PROMPT_VERSION } from '../mods/walkthrough/lib/walkthrough.js';
-import { recapMarkdown } from '../mods/walkthrough/lib/export.js';
-import { buildPrompt } from '../mods/walkthrough/lib/prompt.js';
+import { normalizeConnections } from '../packages/core/src/connections.js';
+import { layoutDiagram, mermaidWithConnections, parseMermaid } from '../packages/core/src/diagram.js';
+import { normalize, SCHEMA, PROMPT_VERSION } from '../packages/core/src/walkthrough.js';
+import { recapMarkdown } from '../packages/core/src/export.js';
+import { buildPrompt } from '../packages/core/src/prompt.js';
 const source = 'flowchart TB\nA["Panel"]\nB["Engine"]\nC["Cache"]\nA --> B\nB --> C';
 const files = [{ path: 'engine.js', status: 'modified', aliases: ['h1'] }], aliases = { h1: 'id1' };
 const connection = () => ({ from: 'B', to: 'C', label: 'stores report', hunks: ['h1'] });

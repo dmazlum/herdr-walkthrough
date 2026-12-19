@@ -10,13 +10,13 @@ import { join } from "node:path";
 import {
   projectSlug, isNoise, clip, parseTranscript, joinMessages, cleanDescription, cleanCommitMessage, resolveTask, taskKey, taskCacheKey, taskChoice, jsonPath,
   TRANSCRIPTS, MAX_TASK_CHARS, MAX_MESSAGE_CHARS, MAX_CONTEXT,
-} from "../mods/walkthrough/lib/task.js";
-import { buildDigest } from "../mods/walkthrough/lib/digest.js";
-import { buildPrompt } from "../mods/walkthrough/lib/prompt.js";
-import { SCHEMA, schemaFor, normalize, overlay, overlayAsks, asksOf, LIMITS } from "../mods/walkthrough/lib/walkthrough.js";
-import { cacheKey } from "../mods/walkthrough/lib/cache.js";
-import { toMarkdown, MARK_START, MARK_END } from "../mods/walkthrough/lib/export.js";
-import { commitMessage, taskSince } from "../mods/walkthrough/lib/sources.js";
+} from "../packages/core/src/task.js";
+import { buildDigest } from "../packages/core/src/digest.js";
+import { buildPrompt } from "../packages/core/src/prompt.js";
+import { SCHEMA, schemaFor, normalize, overlay, overlayAsks, asksOf, LIMITS } from "../packages/core/src/walkthrough.js";
+import { cacheKey } from "../packages/core/src/cache.js";
+import { toMarkdown, MARK_START, MARK_END } from "../packages/core/src/export.js";
+import { commitMessage, taskSince } from "../packages/core/src/sources.js";
 
 const PATCH = `diff --git a/src/a.js b/src/a.js
 index 1..2 100644

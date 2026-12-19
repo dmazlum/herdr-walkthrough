@@ -1,9 +1,9 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { diagramView } from "./diagram-view.js";
-import { parseMermaid } from "./lib/diagram.js";
-import { componentEvidence } from "./lib/blueprint.js";
-import { recapStrings } from "./lib/recap-language.js";
+import { parseMermaid } from "./vendor/core/diagram.js";
+import { componentEvidence } from "./vendor/core/blueprint.js";
+import { recapStrings } from "./vendor/core/recap-language.js";
 import { button, chip, upper } from "./ui.js";
 
 /** Native inspector. File buttons navigate to their walkthrough sections. */

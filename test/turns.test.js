@@ -6,7 +6,7 @@ import { spawnSync, execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync, realpathSync, readdirSync, existsSync, readFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseHook, parseMeta, parseListing, sortTurns, resolveEnds, pickTurn, keepTurn, lastFinished, autoWritable, firstLine, ago, turnSource, hookSettings, LISTING, RECORD, FILE, QUIET, UNKNOWN, HOOK_TIMEOUT, HOOK_WAIT } from "../mods/walkthrough/lib/turns.js";
+import { parseHook, parseMeta, parseListing, sortTurns, resolveEnds, pickTurn, keepTurn, lastFinished, autoWritable, firstLine, ago, turnSource, hookSettings, LISTING, RECORD, FILE, QUIET, UNKNOWN, HOOK_TIMEOUT, HOOK_WAIT } from "../packages/core/src/turns.js";
 
 const SCRIPT = new URL("../mods/walkthrough/hooks/turn.sh", import.meta.url).pathname;
 const A = "a".repeat(40), B = "b".repeat(40), C = "c".repeat(40);

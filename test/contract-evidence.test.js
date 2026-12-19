@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contractChangeEvidence, contractChangeTargets } from '../mods/walkthrough/lib/contract-evidence.js';
+import { contractChangeEvidence, contractChangeTargets } from '../packages/core/src/contract-evidence.js';
 const files = [
   { path: 'schema.sql', scope: 'working', hunks: [{ id: 'status' }, { id: 'id' }] },
   { path: 'schema.sql', scope: 'staged', hunks: [{ id: 'staged-status' }] },

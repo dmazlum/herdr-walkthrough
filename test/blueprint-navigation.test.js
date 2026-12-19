@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blueprintFileTargets } from '../mods/walkthrough/lib/navigation.js';
+import { blueprintFileTargets } from '../packages/core/src/navigation.js';
 const file = { path: 'src/queue.js', scope: 'working', hunks: [{ id: 'h1' }, { id: 'h2' }] };
 const component = { paths: [file.path], hunkIds: ['h2'] };
 const step = (id, title, ids) => ({ id, title, hunkIds: ids, found: ids.map((id) => ({ file, hunk: { id } })) });

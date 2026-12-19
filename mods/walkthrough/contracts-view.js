@@ -1,6 +1,6 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { contractStrings } from "./lib/contract-language.js";
+import { contractStrings } from "./vendor/core/contract-language.js";
 import { button, chip, upper, pageFrame } from "./ui.js";
 
 /** Side-by-side entity/field cards, with vertical comparison in narrow panes. */

@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buildDigest } from '../mods/walkthrough/lib/digest.js';
-import { normalize, overlay, overlayAsks, schemaFor } from '../mods/walkthrough/lib/walkthrough.js';
-import { reportPages } from '../mods/walkthrough/lib/navigation.js';
-import { isRead } from '../mods/walkthrough/lib/read.js';
-import { VERSION } from '../mods/walkthrough/lib/update.js';
+import { buildDigest } from '../packages/core/src/digest.js';
+import { normalize, overlay, overlayAsks, schemaFor } from '../packages/core/src/walkthrough.js';
+import { reportPages } from '../packages/core/src/navigation.js';
+import { isRead } from '../packages/core/src/read.js';
+import { VERSION } from '../packages/core/src/update.js';
 
 const asUrl = (s) => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const bindings = asUrl(`

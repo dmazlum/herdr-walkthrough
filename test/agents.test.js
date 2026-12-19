@@ -8,11 +8,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, existsSync }
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSessionHeads, parsePiSession, parseCodexSession, parseOpencode, mergePrompts, inRepo, SESSION_HEADS } from "../mods/walkthrough/lib/agents.js";
-import { recorderState, recorderStep, lookSince, RECORD_QUIET, RECORD_SETTLE, RECORD_LOOKBACK } from "../mods/walkthrough/lib/recorder.js";
-import { parseListing, RECORDER_LOCK, RECORD } from "../mods/walkthrough/lib/turns.js";
+import { parseSessionHeads, parsePiSession, parseCodexSession, parseOpencode, mergePrompts, inRepo, SESSION_HEADS } from "../packages/core/src/agents.js";
+import { recorderState, recorderStep, lookSince, RECORD_QUIET, RECORD_SETTLE, RECORD_LOOKBACK } from "../packages/core/src/recorder.js";
+import { parseListing, RECORDER_LOCK, RECORD } from "../packages/core/src/turns.js";
 
-const OPENCODE = join(dirname(fileURLToPath(import.meta.url)), "../mods/walkthrough/lib/opencode-prompts.py");
+const OPENCODE = join(dirname(fileURLToPath(import.meta.url)), "../packages/core/src/opencode-prompts.py");
 const jsonl = (...lines) => lines.map((l) => JSON.stringify(l)).join("\n");
 
 test("a session belongs to a repository at its top or below, never a sibling", () => {
