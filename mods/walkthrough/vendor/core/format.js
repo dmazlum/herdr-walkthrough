@@ -3,6 +3,7 @@
 // repository. Builders emit only the current format; the parser rejects future
 // major versions and validation reports every broken invariant at once.
 
+import { validStateId } from "./runtime.js";
 import { numberLines } from "./hunks.js";
 import { NOTE_KINDS, WEIGHTS, COVERAGE, PROMPT_VERSION } from "./walkthrough.js";
 import { CONTRACT_KINDS, COMPATIBILITY, OPERATIONS } from "./contracts.js";
@@ -50,7 +51,7 @@ function leaksPath(value) {
 // "~/.config"), so only what names a home directory, a drive, a share or a file URL
 // counts as a leak there. portableLabel() removes these at construction.
 const LABEL_LEAKS = [
-  /(^|[^A-Za-z0-9._/\\-])\/(?:Users|home)\/[^\s/"'`<>()[\]{},;]+\//,
+  /(^|[^A-Za-z0-9._/\\-])\/(?:Users|home)\/[^\s/"'`<>()[\]{},;]+/,
   /(^|[^A-Za-z0-9_])[A-Za-z]:[\\/](?:Users[\\/][^\s\\/]+[\\/]?)?/,
   /(^|[^A-Za-z0-9_\\])\\\\[A-Za-z0-9._$-]+\\/,
   /(^|[^A-Za-z0-9._-])~\\/,
@@ -142,6 +143,7 @@ export function buildDocument({
   cost = null,
 }) {
   const meta = pick(source, SOURCE_FIELDS);
+  if (isString(meta.label)) meta.label = portableLabel(meta.label, [source?.top]);
   if (meta.base === undefined) meta.base = null;
   if (meta.head === undefined) meta.head = null;
   return {
@@ -209,7 +211,7 @@ export function validateDocument(value, { allowOutdated = false } = {}) {
       ? `unsupported format "${doc.format}"; update your client`
       : `must be "${FORMAT}"`);
   }
-  if (Object.hasOwn(doc, "id") && (!isString(doc.id) || !doc.id)) fail("$.id", "must be a non-empty string");
+  if (Object.hasOwn(doc, "id") && !validStateId(doc.id)) fail("$.id", "must be a safe state id");
   if (Object.hasOwn(doc, "createdAt")) {
     if (!isString(doc.createdAt) || Number.isNaN(Date.parse(doc.createdAt))) {
       fail("$.createdAt", "must be a valid date string");

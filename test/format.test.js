@@ -307,6 +307,17 @@ test("portableLabel keeps free text and removes the repository and home paths fr
     walkthrough,
   });
   assert.equal(portableLabel("Add /health endpoint", ["/synthetic/repo"]), "Add /health endpoint");
+  const built = buildDocument({
+    id: "safe", generator, source: { ...source, label: "See /home/ömer and /Users/alice" },
+    diff: digest, walkthrough,
+  });
+  assert.equal(built.source.label, "See … and …");
+  for (const path of ["/Users/alice", "/home/ömer"]) {
+    for (const label of [path, `See (${path}), then /health`, `${path}/src`]) {
+      assert.equal(validateDocument({ ...doc, source: { ...doc.source, label } }).ok, false);
+      assert.equal(portableLabel(label), label.replace(path, "…"));
+    }
+  }
   const inRepo = portableLabel("Fix /synthetic/repo/src/a.js and /synthetic/repository", ["/synthetic/repo"]);
   assert.equal(inRepo.includes("/synthetic/repo"), false);
   const home = portableLabel("Read /Users/alice/work/app, C:\\Users\\bob\\app and \\\\server\\share", []);

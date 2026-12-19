@@ -10,7 +10,7 @@ import { jobScript, readOutcome, isRunCommand, backendOf, modelOf } from "./job.
 import { taskKey, taskCacheKey } from "./task.js";
 import { snapshotDiff, buildDocument } from "./format.js";
 import { paths, readJson, removeTree } from "./runtime.js";
-import { initState, withLock, writeDocument, writePointer, evictDocuments } from "./state.js";
+import { ensureState, withLock, writeDocument, writePointer, evictDocuments } from "./state.js";
 
 /** Files that changed but whose contents aren't sent: generated ones, and ones not read (too many or too large), with why. */
 export function unseenFiles(diff) {
@@ -144,7 +144,7 @@ export async function startJob(runtime, repo, diff, {
 }) {
   // The model decides the backend: its key is unique across them (job.js).
   const { backend, model: runModel } = modelOf(model);
-  await initState(runtime);
+  await ensureState(runtime);
   const place = placeKey(repo.top, diff.sk);
   return await withLock(runtime, `slot-${place}`, async () => {
     const dir = jobDir(runtime, repo, diff.sk);
@@ -310,16 +310,17 @@ export async function finishJob(runtime, job) {
       before: before ?? [],
       cost,
     });
-    await initState(runtime);
+    await ensureState(runtime);
     await writeDocument(runtime, doc);
     await writePointer(runtime, placeKey(top, sk), { key, top, source: sk });
-    await evictDocuments(runtime);
   } catch (e) {
     // A failure leaves the job's folder for a day, to see why.
     const kept = await keepFailedJob(runtime, job.dir.split("/").pop(), claimed);
     if (kept) e.message = `${e.message} · files in ${kept}`;
     throw e;
   }
+  // Maintenance cannot invalidate an already committed document and pointer.
+  await evictDocuments(runtime).catch(() => undefined);
   // The document is stored: a folder that won't go is only left behind, never a failed job.
   await removeDir(runtime, claimed).catch(() => undefined);
   return doc;

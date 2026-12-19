@@ -78,6 +78,10 @@ export async function makeTempRuntime({ now, env = {} } = {}) {
       const tmp = `${path}.tmp-${process.pid}-${++tempCounter}-${Math.random().toString(36).slice(2, 8)}`;
       try {
         await fsWriteFile(tmp, String(text));
+        if (now !== undefined) {
+          const at = clock.now() / 1000;
+          await utimes(tmp, at, at);
+        }
         await fsRename(tmp, path);
       } catch (error) {
         await fsRm(tmp, { force: true }).catch(() => {});
@@ -128,7 +132,7 @@ export async function makeTempRuntime({ now, env = {} } = {}) {
     async touch(path) {
       const st = await fsStat(path).catch(() => null);
       if (!st) return;
-      const at = Math.max(clock.now(), st.mtimeMs + 1) / 1000;
+      const at = (now === undefined ? Math.max(clock.now(), st.mtimeMs + 1) : clock.now()) / 1000;
       await utimes(path, at, at);
     },
     home: () => home,

@@ -156,3 +156,34 @@ test("closeTurn freezes a turn with interrupted=1 end metadata", async (t) => {
   assert.equal(frozen.frozen, true);
   assert.equal(frozen.state, "interrupted");
 });
+
+test("concurrent stale lease contenders elect one owner using the injected clock", async (t) => {
+  const { runtime, clock, cleanup } = await makeTempRuntime({ now: 1700000000000 });
+  t.after(cleanup);
+  assert.equal(await claimRecorder(runtime, "/repo", "old"), true);
+  clock.advance(60_001);
+  const won = await Promise.all(["a", "b", "c"].map(owner => claimRecorder(runtime, "/repo", owner)));
+  assert.equal(won.filter(Boolean).length, 1);
+});
+
+test("a turn collision preserves the existing folder and listing stops at a UTF-8 boundary", async (t) => {
+  const { runtime, cleanup } = await makeTempRuntime();
+  t.after(cleanup);
+  const top = await makeRepo(t, runtime);
+  const folder = await turnsFolder(runtime, top);
+  const mkdir = runtime.mkdir;
+  let occupied;
+  runtime.mkdir = async (dir) => {
+    if (!occupied) {
+      occupied = dir;
+      await runtime.writeFile(`${dir}/start.json`, "original");
+      return false;
+    }
+    return mkdir(dir);
+  };
+  const turn = await startTurn(runtime, folder, top, { prompt: "🌍".repeat(20000) });
+  assert.notEqual(turn.dir, occupied);
+  assert.equal(await runtime.readFile(`${occupied}/start.json`), "original");
+  const [listed] = await listTurns(runtime, folder);
+  assert.equal(listed.prompt, "🌍".repeat(Math.floor((65536 - '{"prompt":"'.length) / 4)));
+});

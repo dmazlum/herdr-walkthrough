@@ -9,7 +9,7 @@ import { ghError, worthReading, git } from "./vendor/core/sources.js";
 import { SESSION_HEADS, parseSessionHeads, parsePiSession, parseCodexSession, parseOpencode, mergePrompts, inRepo } from "./vendor/core/agents.js";
 import { TRANSCRIPTS, parseTranscript, projectSlug, jsonPath } from "./vendor/core/task.js";
 import {
-  initState,
+  ensureState,
   findStoredWalkthrough,
   hasStoredEntry,
   loadRead as coreLoadRead,
@@ -55,7 +55,7 @@ const runtime = buildHerdrRuntime({ exec, home, appHome, readTextFile, writeText
 export const dataDir = () => sharedDataDir(runtime);
 
 export async function ensureDirs() {
-  await initState(runtime);
+  await ensureState(runtime);
 }
 
 /**
@@ -246,7 +246,7 @@ export const endTurn = (top, turn, options = {}) => coreEndTurn(runtime, top, tu
  */
 export const claimRecorder = (folder, owner) => coreClaimRecorder(runtime, folder, owner);
 
-/** A repository's turns, newest first, each with where it ended (lib/turns.js; `ends`: resolveEnds' options). */
+/** A repository's turns, newest first, each with where it ended (vendor/core/turns.js; `ends`: resolveEnds' options). */
 export const listTurns = (folder, ends = {}) => coreListTurns(runtime, folder, ends);
 
 /**
@@ -261,7 +261,7 @@ export const loadRead = (top) => coreLoadRead(runtime, top);
 
 /**
  * Writes this window's marks (the `keys` it changed, as `read` has them) over
- * what is on disk now, so two windows on one repository keep each other's.
+ * what is on disk now, so two clients on one repository keep each other's.
  * @returns {Promise<Record<string, number>>} the record as written
  */
 export const saveRead = (top, read, keys) => coreSaveRead(runtime, top, read, keys);
@@ -306,9 +306,9 @@ export const cancelJob = (job) => coreCancelJob(runtime, job);
 
 /**
  * A finished job → a stored walkthrough entry (and the pointer at it). The job's
- * folder goes either way; a failure is thrown with the reason. Two windows on
+ * folder goes either way; a failure is thrown with the reason. Two clients on
  * one repository both see the answer arrive: the folder is claimed by renaming
- * it (atomic), and the window that loses gets null and simply reads again.
+ * it (atomic), and the client that loses gets null and simply reads again.
  */
 export async function finishJob(job) {
   const doc = await coreFinishJob(runtime, job);

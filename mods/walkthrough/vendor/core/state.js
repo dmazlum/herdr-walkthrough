@@ -12,7 +12,7 @@ import {
 import { mergeRead } from "./read.js";
 import { longHash } from "./hash.js";
 import { placeKey } from "./cache.js";
-import { copyTree, legacyDir, paths, readJson, writeJson } from "./runtime.js";
+import { validStateId, copyTree, legacyDir, paths, readJson, writeJson } from "./runtime.js";
 import { deleteComments } from "./comment-store.js";
 
 export const MAX_ENTRIES = 200;
@@ -36,6 +36,24 @@ const BOOLEAN_CONFIG_KEYS = new Set([
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
+// Share startup across the view and jobs, but allow retries after a failed migration.
+const startup = new WeakMap();
+
+export async function ensureState(runtime) {
+  const dir = paths(runtime).data;
+  let task = startup.get(runtime);
+  if (!task || task.dir !== dir) {
+    task = { dir, ready: initState(runtime) };
+    startup.set(runtime, task);
+  }
+  try {
+    await task.ready;
+  } catch (error) {
+    if (startup.get(runtime) === task) startup.delete(runtime);
+    throw error;
+  }
+}
+
 /**
  * Create the canonical state directories and, on first use, copy durable legacy
  * data from ~/.herdr/walkthrough. The legacy directory is never modified.
@@ -56,17 +74,16 @@ export async function initState(runtime) {
   const legacyStat = await runtime.stat(legacy);
   if (!legacyStat || !legacyStat.isDirectory) return { dir: p.data, migrated: false };
 
-  await copyTree(runtime, `${legacy}/entries`, p.entries, { overwrite: false });
-  await copyTree(runtime, `${legacy}/pointers`, p.pointers, { overwrite: false });
-  await copyTree(runtime, `${legacy}/read`, p.read, { overwrite: false });
-  await copyTree(runtime, `${legacy}/turns`, p.turns, { overwrite: false });
-  const preferencesStat = await runtime.stat(`${legacy}/preferences.md`);
-  if (preferencesStat && !(await runtime.stat(p.preferences))) {
-    await copyTree(runtime, `${legacy}/preferences.md`, p.preferences, { overwrite: false });
-  }
-
-  await writeJson(runtime, p.marker, { from: legacy, at: runtime.now() });
-  return { dir: p.data, migrated: true };
+  return await withLock(runtime, "migration", async () => {
+    if (await runtime.stat(p.marker)) return { dir: p.data, migrated: false };
+    // Stage inside the lock. Reclaiming an abandoned migration removes its partial copy.
+    const staging = `${p.locks}/migration`;
+    for (const name of ["entries", "pointers", "read", "turns", "preferences.md"]) {
+      await copyTree(runtime, `${legacy}/${name}`, `${p.data}/${name}`, { staging });
+    }
+    await writeJson(runtime, p.marker, { from: legacy, at: runtime.now() });
+    return { dir: p.data, migrated: true };
+  }, { staleMs: 120_000, waitMs: 125_000 });
 }
 
 /**
@@ -79,6 +96,7 @@ export async function withLock(runtime, name, fn, { waitMs = LOCK_WAIT_MS, stale
   const lockDir = `${locks}/${name}`;
   await runtime.mkdirp(locks);
   const started = runtime.now();
+  let waited = 0;
   let acquired = false;
   try {
     while (!acquired) {
@@ -115,8 +133,9 @@ export async function withLock(runtime, name, fn, { waitMs = LOCK_WAIT_MS, stale
           if (removed) continue;
         }
       }
-      if (runtime.now() - started >= waitMs) throw new Error(`lock busy: ${name}`);
+      if (Math.max(waited, runtime.now() - started) >= waitMs) throw new Error(`lock busy: ${name}`);
       await runtime.sleep(25);
+      waited += 25;
     }
     return await fn();
   } finally {
@@ -136,18 +155,21 @@ export async function withLock(runtime, name, fn, { waitMs = LOCK_WAIT_MS, stale
  * again; a fresh claim keeps the other waiter out.
  */
 async function claimStale(runtime, claimDir, staleMs) {
-  const take = async () => {
-    try {
-      return await runtime.mkdir(claimDir);
-    } catch {
-      return false;
-    }
-  };
-  if (await take()) return true;
+  if (await runtime.mkdir(claimDir)) return true;
   const held = await runtime.stat(claimDir);
   if (!held || runtime.now() - held.mtimeMs <= staleMs) return false;
-  await runtime.remove(claimDir).catch(() => undefined);
-  return await take();
+  // Serialize recovery of this claim generation too. A delayed waiter must
+  // recheck the timestamp before removing what may now be a new claim.
+  const guard = `${claimDir}.reclaim-${longHash(String(held.mtimeMs))}`;
+  if (!(await claimStale(runtime, guard, staleMs))) return false;
+  try {
+    const current = await runtime.stat(claimDir);
+    if (current?.mtimeMs !== held.mtimeMs) return false;
+    await runtime.remove(claimDir);
+    return await runtime.mkdir(claimDir);
+  } finally {
+    await runtime.remove(guard).catch(() => undefined);
+  }
 }
 
 function entryPath(runtime, id) {
@@ -156,6 +178,7 @@ function entryPath(runtime, id) {
 
 /** Read and validate a stored v1 document; missing, corrupt or future files are null. */
 export async function readDocument(runtime, id) {
+  if (!validStateId(id)) return null;
   const text = await runtime.readFile(entryPath(runtime, id));
   if (text === null) return null;
   const parsed = parseDocument(text);
@@ -189,29 +212,33 @@ function parseLegacy(text) {
 
 /** Whether a readable walkthrough (v1 document or legacy entry) is stored under `key`. */
 export async function hasStoredEntry(runtime, key) {
+  if (!validStateId(key)) return false;
   const text = await runtime.readFile(entryPath(runtime, key));
   if (text === null) return false;
   if (parseDocument(text).ok) return true;
   return parseLegacy(text) !== null;
 }
 
-// Touch each entry path at most once per runtime session, so eviction's
-// newest-first ordering is refreshed without repeated process calls.
+// Coalesce rapid redraws while keeping long-running sessions current.
 const touchedPaths = new WeakMap();
 
-/** Refresh an entry's mtime once per runtime session. */
+/** Refresh an entry's mtime at most once a minute. */
 export async function touchDocument(runtime, id) {
+  if (!validStateId(id)) return;
   const path = entryPath(runtime, id);
   let seen = touchedPaths.get(runtime);
   if (!seen) {
-    seen = new Set();
+    seen = new Map();
     touchedPaths.set(runtime, seen);
   }
-  if (seen.has(path)) return;
-  seen.add(path);
+  const now = runtime.now();
+  if (seen.has(path) && now - seen.get(path) < 60_000) return;
+  if (seen.size >= MAX_ENTRIES) seen.delete(seen.keys().next().value);
+  seen.set(path, now);
   try {
     await runtime.touch(path);
   } catch {
+    seen.delete(path);
     // Touch is only an eviction hint; failing it must not break a read.
   }
 }
@@ -227,7 +254,7 @@ export async function evictDocuments(runtime, { maxEntries = MAX_ENTRIES, maxByt
     const names = (await runtime.readdir(dir)) ?? [];
     const entries = [];
     for (const name of names) {
-      if (!name.endsWith(".json")) continue;
+      if (!name.endsWith(".json") || !validStateId(name.slice(0, -5))) continue;
       const path = `${dir}/${name}`;
       const stat = await runtime.stat(path);
       if (!stat || stat.isDirectory) continue;
@@ -261,12 +288,14 @@ export async function evictDocuments(runtime, { maxEntries = MAX_ENTRIES, maxByt
 
 /** The last shown pointer for a place (repository top + source key), or null. */
 export async function readPointer(runtime, place) {
+  if (!validStateId(place)) return null;
   const value = await readJson(runtime, `${paths(runtime).pointers}/${place}.json`);
   return isObject(value) ? value : null;
 }
 
 /** Atomically write a place's pointer under a short per-place lock. */
 export async function writePointer(runtime, place, pointer) {
+  if (!validStateId(place)) throw new Error("invalid pointer id");
   const lockName = `pointer-${longHash(String(place))}`;
   await withLock(runtime, lockName, async () => {
     await writeJson(runtime, `${paths(runtime).pointers}/${place}.json`, pointer);
@@ -289,6 +318,7 @@ async function pointAt(runtime, { top, sourceKey, key }) {
  * @returns {Promise<{ doc: any, entry: any, exact: boolean } | null>}
  */
 export async function findStoredWalkthrough(runtime, { top, sourceKey, key, diff, sourceMeta, now = runtime.now() }) {
+  if (!validStateId(key)) return null;
   const entries = paths(runtime).entries;
   const text = await runtime.readFile(`${entries}/${key}.json`);
 
@@ -307,6 +337,7 @@ export async function findStoredWalkthrough(runtime, { top, sourceKey, key, diff
         await writeDocument(runtime, doc);
         await touchDocument(runtime, key);
         await pointAt(runtime, { top, sourceKey, key });
+        await evictDocuments(runtime).catch(() => undefined);
         return { doc, entry: documentEntry(doc), exact: true };
       }
     }
@@ -314,7 +345,7 @@ export async function findStoredWalkthrough(runtime, { top, sourceKey, key, diff
 
   const place = placeKey(top, sourceKey);
   const pointer = await readPointer(runtime, place);
-  if (!pointer || typeof pointer.key !== "string" || !pointer.key) return null;
+  if (!pointer || !validStateId(pointer.key)) return null;
   // The exact file existed and was invalid or a future version: never fall
   // back to adopting that same file in memory.
   if (pointer.key === key && text !== null) return null;

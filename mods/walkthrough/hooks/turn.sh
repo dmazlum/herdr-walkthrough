@@ -98,8 +98,14 @@ main() {
     # A background task's notification comes as a prompt too; it starts no turn. Mid-turn, the
     # turn goes on; after it, the next Stop ends the session's last turn again, with this work in it.
     grep -q '"prompt"[[:space:]]*:[[:space:]]*"<task-notification>' "$input" && return 0
-    turn="$repo/$now-$(printf '%06d' $$)"
-    mkdir -p "$turn/objects" || return 0
+    suffix=$$
+    while :; do
+      turn="$repo/$now-$(printf '%06d' "$suffix")"
+      mkdir "$turn" 2>/dev/null && break
+      [ -d "$turn" ] || return 0
+      suffix=$((suffix + 1))
+    done
+    mkdir "$turn/objects" || return 0
     mv "$input" "$turn/start.json"
     # An ended turn's index, or one of this session's earlier turns', is dead weight; another session's running turn still needs its own.
     for old in $(turns); do

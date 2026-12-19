@@ -17,7 +17,7 @@ const messageOf = (error) => {
   return "exec failed";
 };
 
-const STAT = `if out=$(stat -c '%Y|%s' "$1" 2>/dev/null); then :; else out=$(stat -f '%m|%z' "$1" 2>/dev/null) || exit 1; fi
+const STAT = `if out=$(stat -c '%.9Y|%s' "$1" 2>/dev/null); then :; else out=$(stat -f '%.9Fm|%z' "$1" 2>/dev/null || stat -f '%m|%z' "$1" 2>/dev/null) || exit 1; fi
 if [ -d "$1" ]; then kind=1; else kind=0; fi
 printf '%s|%s\\n' "$out" "$kind"`;
 
@@ -94,8 +94,11 @@ export function buildHerdrRuntime(bindings, { now = Date.now } = {}) {
     },
 
     async mkdir(path) {
-      const result = await runtime.exec("mkdir", [path]);
-      return result.code === 0;
+      const result = await runtime.exec("mkdir", [path], { env: { LC_ALL: "C" } });
+      if (result.code === 0) return true;
+      // A competing owner can release the lock before a follow-up stat.
+      if (/File exists/.test(result.stderr) || (await runtime.stat(path))?.isDirectory) return false;
+      throw new Error((result.stderr || result.stdout || `mkdir exited with ${result.code}`).trim());
     },
 
     async mkdirp(path) {
@@ -134,7 +137,7 @@ export function buildHerdrRuntime(bindings, { now = Date.now } = {}) {
     },
 
     async touch(path) {
-      const result = await runtime.exec("touch", [path]);
+      const result = await runtime.exec("touch", ["-c", path]);
       if (result.code !== 0) throw new Error((result.stderr || result.stdout || `touch exited with ${result.code}`).trim());
     },
 

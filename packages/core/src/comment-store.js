@@ -4,7 +4,7 @@
 // at the same spot), and editing rewrites the one file. Corrupt files are
 // ignored rather than crashing a reader.
 
-import { paths, readJson, writeJson } from "./runtime.js";
+import { validStateId, paths, readJson, writeJson } from "./runtime.js";
 
 let sequence = 0;
 
@@ -15,16 +15,18 @@ function nextId(runtime) {
 }
 
 function commentDir(runtime, docId) {
+  if (!validStateId(docId)) throw new Error("invalid document id");
   return `${paths(runtime).comments}/${docId}`;
 }
 
 function commentPath(runtime, docId, id) {
+  if (!validStateId(id)) throw new Error("invalid comment id");
   return `${commentDir(runtime, docId)}/${id}.json`;
 }
 
 function normalizeComment(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  if (typeof value.id !== "string" || !value.id) return null;
+  if (!validStateId(value.id)) return null;
   if (typeof value.text !== "string") return null;
   return value;
 }

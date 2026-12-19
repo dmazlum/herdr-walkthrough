@@ -6,6 +6,7 @@ import { turnsKey, snapshotTree } from "./sources.js";
 import { parseListing, resolveEnds, RECORD, FILE } from "./turns.js";
 import { longHash } from "./hash.js";
 import { paths } from "./runtime.js";
+import { withLock } from "./state.js";
 
 const RECORDER_LEASE_MS = 60_000;
 
@@ -30,29 +31,36 @@ export async function turnsFolder(runtime, top) {
  */
 export async function startTurn(runtime, folder, top, { prompt, session = null, started = runtime.now() } = {}) {
   if (!folder) return null;
-  const id = `${Math.floor(started / 1000)}-${Math.floor(Math.random() * 90000 + 10000)}`;
-  const dir = `${folder}/${id}`;
-  await runtime.mkdirp(`${dir}/objects`).catch(() => undefined);
-  let snap;
+  let id, dir, snap;
+  const suffix = Math.floor(Math.random() * 90000 + 10000);
   try {
+    for (let attempt = 0; attempt < 32; attempt++) {
+      id = `${Math.floor(started / 1000)}-${suffix + attempt}`;
+      if (await runtime.mkdir(`${folder}/${id}`)) {
+        dir = `${folder}/${id}`;
+        break;
+      }
+    }
+    if (!dir) return null;
+    await runtime.mkdirp(`${dir}/objects`);
     snap = await snapshotTree(runtime.exec, top, { index: `${dir}/index`, objects: `${dir}/objects` });
+    await runtime.writeFile(`${dir}/start.json`, JSON.stringify({
+      prompt,
+      session_id: session,
+      cwd: top,
+      hook_event_name: "UserPromptSubmit",
+    }));
+    await runtime.writeFile(`${dir}/start.big`, snap.big.map((p) => `${p}\n`).join(""));
+    // Written last: a turn is listed once its start.meta names a tree.
+    await runtime.writeFile(
+      `${dir}/start.meta`,
+      `tree=${snap.tree}\nstarted=${Math.floor(started / 1000)}\nsession=${session ?? ""}\nrecorder=1\n`,
+    );
+    return { id, dir, started, session };
   } catch {
-    await runtime.remove(dir).catch(() => undefined);
+    if (dir) await runtime.remove(dir).catch(() => undefined);
     return null;
   }
-  await runtime.writeFile(`${dir}/start.json`, JSON.stringify({
-    prompt,
-    session_id: session,
-    cwd: top,
-    hook_event_name: "UserPromptSubmit",
-  }));
-  await runtime.writeFile(`${dir}/start.big`, snap.big.map((p) => `${p}\n`).join(""));
-  // Written last: a turn is listed once its start.meta names a tree.
-  await runtime.writeFile(
-    `${dir}/start.meta`,
-    `tree=${snap.tree}\nstarted=${Math.floor(started / 1000)}\nsession=${session ?? ""}\nrecorder=1\n`,
-  );
-  return { id, dir, started, session };
 }
 
 /**
@@ -81,41 +89,36 @@ export async function endTurn(runtime, top, turn, { interrupted = false } = {}) 
  */
 export async function claimRecorder(runtime, folder, owner) {
   if (!folder) return false;
-  const root = paths(runtime).recorders;
-  await runtime.mkdirp(root).catch(() => undefined);
-  const lock = `${root}/${longHash(folder)}`;
+  const key = longHash(folder);
+  const lock = `${paths(runtime).recorders}/${key}`;
   const ownerPath = `${lock}/owner`;
-  const claim = async () => {
-    await runtime.writeFile(ownerPath, owner);
-    return true;
-  };
   try {
-    if (await runtime.mkdir(lock)) return await claim();
+    return await withLock(runtime, `recorder-${key}`, async () => {
+      const current = await runtime.readFile(ownerPath);
+      if (current !== owner) {
+        const lease = await runtime.stat(ownerPath) ?? await runtime.stat(lock);
+        if (lease && runtime.now() - lease.mtimeMs < RECORDER_LEASE_MS) return false;
+        await runtime.mkdirp(lock);
+        await runtime.writeFile(ownerPath, owner);
+      }
+      await runtime.touch(ownerPath);
+      return true;
+    });
   } catch {
     return false;
   }
-  const current = await runtime.readFile(ownerPath);
-  if (current !== null && current === owner) {
-    await runtime.touch(ownerPath).catch(() => undefined);
-    return true;
+}
+
+// Match the hook's head -c limit without splitting a UTF-8 code point.
+function promptHead(text) {
+  let bytes = 0, end = 0;
+  for (const char of text) {
+    const cp = char.codePointAt(0);
+    bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
+    if (bytes > 65536) break;
+    end += char.length;
   }
-  // The owner file's mtime is the lease; a lock without one falls back to the folder's mtime.
-  const ownerStat = await runtime.stat(ownerPath);
-  let fresh;
-  if (ownerStat) {
-    fresh = runtime.now() - ownerStat.mtimeMs < RECORDER_LEASE_MS;
-  } else {
-    const dirStat = await runtime.stat(lock);
-    fresh = Boolean(dirStat) && runtime.now() - dirStat.mtimeMs < RECORDER_LEASE_MS;
-  }
-  if (fresh) return false;
-  await runtime.remove(lock).catch(() => undefined);
-  try {
-    if (!(await runtime.mkdir(lock))) return false;
-  } catch {
-    return false;
-  }
-  return await claim();
+  return text.slice(0, end);
 }
 
 /** A repository's turns, newest first, each with where it ended (turns.js; `ends`: resolveEnds' options). */
@@ -132,7 +135,7 @@ export async function listTurns(runtime, folder, ends = {}) {
       if (text !== null) listing += `${FILE}${file}\n${text}`;
     }
     const startJson = await runtime.readFile(`${dir}/start.json`);
-    if (startJson !== null) listing += `${FILE}start.json\n${startJson.slice(0, 65536)}`;
+    if (startJson !== null) listing += `${FILE}start.json\n${promptHead(startJson)}`;
   }
   return resolveEnds(parseListing(listing, folder), { now: runtime.now(), ...ends });
 }

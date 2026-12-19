@@ -320,7 +320,7 @@ test("startJob writes the job, finishJob stores and validates a v1 document, and
   assert.equal(await runtime.stat(job.dir), null, "finish removes the claimed job folder");
 });
 
-test("a failure to remove the claimed job folder after the document is stored does not fail the job", async (t) => {
+test("eviction and claimed folder cleanup failures do not fail a committed job", async (t) => {
   const { runtime, cleanup } = await tempWithClaude();
   t.after(cleanup);
   const { diff, repo, source, sourceMeta } = sample();
@@ -335,7 +335,10 @@ test("a failure to remove the claimed job folder after the document is stored do
   }
   assert.ok(ready, "job finished within 5s");
 
-  const stubborn = { ...runtime, remove: async (path) => {
+  const stubborn = { ...runtime, readdir: async (path) => {
+    if (path === paths(runtime).entries) throw new Error("eviction failed");
+    return runtime.readdir(path);
+  }, remove: async (path) => {
     if (path.includes(".taken-")) throw new Error("EBUSY: claimed folder is busy");
     return await runtime.remove(path);
   } };

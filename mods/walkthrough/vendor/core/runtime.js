@@ -24,6 +24,11 @@
  * @property {(note: { title: string, body: string, level?: string }) => void} notify
  */
 
+/** State ids must name a single child of their storage directory. */
+export function validStateId(id) {
+  return typeof id === "string" && id.length > 0 && id !== "." && id !== ".." && !/[\/\\\x00-\x1f]/.test(id);
+}
+
 let copyCounter = 0;
 
 /** The parent directory of a path using either separator, without importing node:path. */
@@ -89,16 +94,16 @@ export async function writeJson(runtime, path, value) {
  * Copy a file or directory tree. With `overwrite: false` (the migration
  * default) existing destination files are left untouched.
  */
-export async function copyTree(runtime, from, to, { overwrite = false } = {}) {
+export async function copyTree(runtime, from, to, { overwrite = false, staging } = {}) {
   const stat = await runtime.stat(from);
   if (!stat) return;
   if (!stat.isDirectory) {
     if (!overwrite && (await runtime.stat(to))) return;
     await runtime.mkdirp(parentOf(to));
-    // Copy to a temporary sibling and rename atomically so an interrupted copy
+    // Copy to a temporary file on the same filesystem and rename atomically so an interrupted copy
     // never leaves a partial file at the destination (which a retry would skip).
     copyCounter += 1;
-    const temp = `${to}.tmp-${Math.floor(runtime.now()).toString(36)}-${copyCounter.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const temp = `${staging ? staging + "/copy" : to}.tmp-${Math.floor(runtime.now()).toString(36)}-${copyCounter.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     try {
       await runtime.copyFile(from, temp);
       await runtime.rename(temp, to);
@@ -115,7 +120,7 @@ export async function copyTree(runtime, from, to, { overwrite = false } = {}) {
   await runtime.mkdirp(to);
   const names = (await runtime.readdir(from)) ?? [];
   for (const name of names) {
-    await copyTree(runtime, `${from}/${name}`, `${to}/${name}`, { overwrite });
+    await copyTree(runtime, `${from}/${name}`, `${to}/${name}`, { overwrite, staging });
   }
 }
 

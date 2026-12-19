@@ -19,6 +19,7 @@ import {
   LOCK_STALE_MS,
   LOCK_WAIT_MS,
   initState,
+  ensureState,
   withLock,
   readDocument,
   writeDocument,
@@ -658,8 +659,11 @@ test("findStoredWalkthrough: exact v1 hit touches once and updates the pointer",
     diff: digest,
     sourceMeta,
   });
-  assert.equal(calls, 1, "touch happens at most once per path per runtime session");
-  assert.equal(typeof touchDocument, "function");
+  assert.equal(calls, 1, "rapid reads are coalesced");
+  const later = runtime.now() + 61_000;
+  runtime.now = () => later;
+  await touchDocument(runtime, doc.id);
+  assert.equal(calls, 2);
 });
 
 test("findStoredWalkthrough: exact legacy hit upgrades atomically to a valid v1 document", async (t) => {
@@ -790,4 +794,50 @@ test("findStoredWalkthrough ignores malformed, future-version and strict-invalid
   assert.equal(await findStoredWalkthrough(runtime, {
     top, sourceKey: "uncommitted", key: "missing", diff: digest, sourceMeta,
   }), null);
+});
+
+test("invalid document ids cannot redirect writes or delete unrelated comments", async (t) => {
+  const { runtime, cleanup } = await makeTempRuntime();
+  t.after(cleanup);
+  await initState(runtime);
+  for (const id of ["..", ".", "../config", "a/b", "a\\b"]) {
+    await assert.rejects(writeDocument(runtime, makeDoc(id)), /invalid walkthrough document/);
+    await assert.rejects(createComment(runtime, id, { text: "no" }), /invalid document id/);
+  }
+  await createComment(runtime, "keep", { text: "keep" });
+  await runtime.writeFile(`${paths(runtime).entries}/...json`, "{}");
+  await evictDocuments(runtime, { maxEntries: 0 });
+  assert.equal((await listComments(runtime, "keep")).length, 1);
+});
+
+test("a fixed clock still bounds lock waits", async (t) => {
+  const { runtime, cleanup } = await makeTempRuntime({ now: 1700000000000 });
+  t.after(cleanup);
+  await runtime.mkdirp(`${paths(runtime).locks}/held`);
+  let sleeps = 0;
+  runtime.sleep = async () => assert.ok(++sleeps <= 2);
+  await assert.rejects(withLock(runtime, "held", () => {}, { waitMs: 50 }), /lock busy/);
+  assert.equal(sleeps, 2);
+});
+
+test("startup retries errors, reclaims abandoned staging, and shares a successful migration", async (t) => {
+  const { runtime, cleanup, clock } = await makeTempRuntime();
+  t.after(cleanup);
+  const p = paths(runtime);
+  await runtime.writeFile(`${legacyDir(runtime)}/entries/old.json`, "legacy");
+  await runtime.writeFile(`${p.locks}/migration/copy.tmp-abandoned`, "partial");
+  clock.advance(130_000);
+  const copy = runtime.copyFile;
+  let attempts = 0;
+  runtime.copyFile = async (...args) => {
+    if (++attempts === 1) throw new Error("interrupted");
+    return copy(...args);
+  };
+  await assert.rejects(ensureState(runtime), /interrupted/);
+  await Promise.all([ensureState(runtime), ensureState(runtime)]);
+  assert.equal(attempts, 2);
+  assert.deepEqual(await runtime.readdir(p.locks), []);
+  assert.equal(await runtime.readFile(`${p.entries}/old.json`), "legacy");
+  runtime.mkdirp = async () => assert.fail("unexpected reinitialization");
+  await ensureState(runtime);
 });

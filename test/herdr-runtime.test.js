@@ -194,3 +194,8 @@ test("exec merges explicit env over inherited PATH, normalizes rejections, and n
   assert.equal(await fallback.readFile("/synthetic/file"), "fallback text");
   assert.equal(fallbackCalls[0][0], "cat");
 });
+
+test("mkdir surfaces permission failures immediately", async () => {
+  const runtime = buildHerdrRuntime({ exec: async () => ({ code: 1, stderr: "Permission denied" }) });
+  await assert.rejects(runtime.mkdir("/locked"), /Permission denied/);
+});

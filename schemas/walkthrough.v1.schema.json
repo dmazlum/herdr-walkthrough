@@ -23,7 +23,8 @@
     "id": {
       "type": "string",
       "minLength": 1,
-      "description": "Opaque cache key; contains no readable absolute paths."
+      "pattern": "^(?!\\.{1,2}$)[^/\\\\\\u0000-\\u001f]+$",
+      "description": "Opaque cache key suitable for a single filename."
     },
     "createdAt": {
       "type": "string",
